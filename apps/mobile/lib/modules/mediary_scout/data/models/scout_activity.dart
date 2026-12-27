@@ -13,6 +13,9 @@ class ScoutActivity {
       this.position,
       this.missing = 0,
       this.percent,
+      this.speed = 0,
+      this.eta,
+      this.engine = '',
       this.obtained,
       this.needed,
       this.step = '',
@@ -23,7 +26,10 @@ class ScoutActivity {
   final String id, title, status, kind, step, seasonLabel;
   final String? storageId;
   final int? position, percent, obtained, needed;
-  final int missing;
+  final int missing, speed;
+  final int? eta;
+  final String engine;
+  bool get downloading => status == 'downloading';
   final List<int> seasons;
 
   bool get queued => status == 'queued';
@@ -45,6 +51,9 @@ class ScoutActivity {
           : null,
       position: jsonInt(json['queuePosition']),
       missing: jsonInt(json['missingCount']) ?? 0,
+      speed: jsonInt(progress['speed']) ?? 0,
+      eta: jsonInt(progress['eta']),
+      engine: jsonString(progress['engine']),
       percent: jsonInt(progress['percent']),
       obtained: jsonInt(progress['obtained']),
       needed: jsonInt(progress['needed']),
@@ -66,6 +75,9 @@ class ScoutActivity {
         'seasonNumbers': seasons,
         'progress': {
           'percent': percent,
+          'speed': speed,
+          'eta': eta,
+          'engine': engine,
           'obtained': obtained,
           'needed': needed,
           'activity': step
@@ -83,6 +95,9 @@ class ScoutActivity {
           seasonLabel: seasonLabel,
           storageId: storageId,
           position: position ?? this.position,
+          speed: speed,
+          engine: engine,
+          eta: eta,
           percent: percent ?? this.percent,
           missing: missing,
           obtained: obtained,

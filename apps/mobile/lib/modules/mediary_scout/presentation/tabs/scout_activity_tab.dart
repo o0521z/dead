@@ -130,6 +130,7 @@ class _ScoutActivityTabState extends ConsumerState<ScoutActivityTab> {
                 before.position,
                 before.missing,
                 before.percent,
+                before.speed, before.eta, before.engine,
                 before.step
               ) !=
               (
@@ -141,6 +142,7 @@ class _ScoutActivityTabState extends ConsumerState<ScoutActivityTab> {
                 after.position,
                 after.missing,
                 after.percent,
+                after.speed, after.eta, after.engine,
                 after.step
               ) ||
           !listEquals(before.seasons, after.seasons)) {
@@ -180,7 +182,7 @@ class _ScoutActivityTabState extends ConsumerState<ScoutActivityTab> {
   }
 
   Future<void> _manage(ScoutActivity item, {required bool cancel}) async {
-    if (cancel &&
+    if (cancel && !item.downloading &&
         !await confirmAction(context, '取消排队任务', '取消「${item.title}」的获取请求？',
             destructive: true, action: '取消任务')) {
       return;
@@ -200,7 +202,7 @@ class _ScoutActivityTabState extends ConsumerState<ScoutActivityTab> {
       await _load();
       if (mounted) {
         refreshScout(ref, widget.instance);
-        showMessage(context, cancel ? '排队任务已取消' : '任务已重新排队');
+        showMessage(context, cancel ? (item.downloading ? '已取消下载' : '排队任务已取消') : '任务已重新排队');
       }
     } catch (error) {
       if (mounted) showFailure(context, error);
@@ -277,6 +279,9 @@ class _ScoutActivityTabState extends ConsumerState<ScoutActivityTab> {
               itemCount: active.length,
               itemBuilder: (context, index) {
                 final item = active[index];
+                if (item.downloading) {
+                  return ScoutDownloadCard(item: item, onCancel: () => _manage(item, cancel: true));
+                }
                 return _ActivityCard(
                     item: item,
                     detail: Column(
@@ -399,4 +404,35 @@ class _ActivityCard extends StatelessWidget {
                   ))),
         ),
       );
+}
+
+class ScoutDownloadCard extends StatelessWidget {
+  const ScoutDownloadCard({super.key, required this.item, required this.onCancel});
+  final ScoutActivity item;
+  final VoidCallback onCancel;
+
+  @override
+  Widget build(BuildContext context) {
+    final percent = (item.percent ?? 0).clamp(0, 100);
+    final eta = item.eta;
+    final remaining = eta == null ? '估算中' : Duration(seconds: eta).toString().split('.').first;
+    return _ActivityCard(
+      item: item,
+      detail: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const SizedBox(height: 8),
+        Text(item.engine == 'aria2' ? '网盘直链 / aria2' : 'BT / qBittorrent'),
+        const SizedBox(height: 8),
+        LinearProgressIndicator(value: percent / 100, borderRadius: BorderRadius.circular(30)),
+        const SizedBox(height: 6),
+        Text('$percent% · ${(item.speed / 1048576).toStringAsFixed(2)} MB/s · 剩余 $remaining'),
+        if (item.step == '正在清理下载任务') Text(item.step)
+        else DockTextButton(destructive: true, onPressed: () async {
+          if (await confirmAction(context, '取消下载', '停止下载「${item.title}」并清理临时文件？',
+              destructive: true, action: '确认取消') && context.mounted) {
+            onCancel();
+          }
+        }, child: const Text('取消下载')),
+      ]),
+    );
+  }
 }

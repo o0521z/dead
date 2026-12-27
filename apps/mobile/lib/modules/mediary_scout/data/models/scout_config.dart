@@ -14,9 +14,12 @@ enum DriveBrand {
 
 @immutable
 class ScoutStorage {
-  const ScoutStorage({required this.id, required this.brand, this.name = ''});
+  const ScoutStorage({required this.id, required this.brand, this.name = '', this.freeBytes});
   final String id, brand, name;
-  String get label => name.isNotEmpty
+  final int? freeBytes;
+  String get label => brand == 'local'
+      ? freeBytes == null ? '本地 NAS' : '本地 NAS · 剩余 ${(freeBytes! / 1073741824).toStringAsFixed(1)} GiB'
+      : name.isNotEmpty
       ? name
       : DriveBrand.values
               .where((value) => value.path == brand)
@@ -27,12 +30,14 @@ class ScoutStorage {
   factory ScoutStorage.fromJson(Json json) => ScoutStorage(
       id: jsonString(json['id']),
       brand: jsonString(json['brand']),
+      freeBytes: jsonInt(json['freeBytes']),
       name: jsonString(json['name']));
-  Json toJson() => {'id': id, 'brand': brand, 'name': name};
+  Json toJson() => {'id': id, 'brand': brand, 'name': name, if (freeBytes != null) 'freeBytes': freeBytes};
   ScoutStorage copyWith({String? id, String? brand, String? name}) =>
       ScoutStorage(
           id: id ?? this.id,
           brand: brand ?? this.brand,
+          freeBytes: freeBytes,
           name: name ?? this.name);
 }
 

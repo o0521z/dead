@@ -135,7 +135,7 @@ class _ScoutShellPageState extends ConsumerState<ScoutShellPage> {
             mainAxisSize: MainAxisSize.min,
             children: [
               const Text('巡影 Scout', overflow: TextOverflow.ellipsis),
-              if (storages.length >= 2)
+              if (storages.length >= 2 || storages.firstOrNull?.brand == 'local')
                 Text(
                   storages
                           .where((drive) => drive.id == storage)

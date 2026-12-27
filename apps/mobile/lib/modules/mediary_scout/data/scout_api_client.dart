@@ -369,8 +369,13 @@ class ScoutApiClient implements ScoutClient {
   Future<void> retry(String id) => _manage('retry', 'retried', id);
 
   Future<void> _manage(String action, String expected, String id) async {
-    final reply =
-        await _request('POST', '/api/activity/$action', data: {'runId': id});
+    Json reply;
+    try {
+      reply = await _request('POST', '/api/activity/$action', data: {'runId': id});
+    } on NetworkException catch (error) {
+      if (action != 'cancel' || ![401, 403, 404].contains(error.status)) rethrow;
+      reply = await _agent('POST', 'activity', data: {'action': action, 'runId': id});
+    }
     if (reply['status'] != expected) {
       throw const NetworkException('任务状态已变化，请刷新活动列表。');
     }
