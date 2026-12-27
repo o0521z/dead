@@ -1063,7 +1063,7 @@ export class PostgresWorkflowRepository implements WorkflowRepository {
       // A staging_recovery is hidden and cannot be cancelled, so it does not count.
       const running = await client.query(
         "SELECT 1 FROM workflow_runs WHERE tracked_season_id = ANY($1) AND connected_storage_id = $2 " +
-          "AND payload->>'status' = 'running' AND payload->>'kind' IS DISTINCT FROM 'staging_recovery' " +
+          "AND payload->>'status' IN ('running', 'downloading') AND payload->>'kind' IS DISTINCT FROM 'staging_recovery' " +
           "AND (id <> $3 OR payload->>'kind' IS DISTINCT FROM 'media_cleanup') LIMIT 1",
         [targetSeasonIds, storageValue, cleanup?.runId ?? ""],
       );
@@ -1530,7 +1530,7 @@ export class PostgresWorkflowRepository implements WorkflowRepository {
       const active = await client.query(
         "SELECT 1 FROM workflow_runs " +
           "WHERE account_id = $1 AND connected_storage_id = $2 " +
-          "AND payload->>'status' IN ('queued', 'running') " +
+          "AND payload->>'status' IN ('queued', 'running', 'downloading') " +
           "LIMIT 1",
         [accountId, storageId],
       );
@@ -1935,7 +1935,7 @@ export class PostgresWorkflowRepository implements WorkflowRepository {
     // pending for the patrol (not urgent), like every other way a run ends unfinished.
     const result = await this.pool.query(
       "UPDATE user_messages SET status = 'pending', urgent = false, run_id = NULL, updated_at = $1 WHERE status = 'processing' AND NOT EXISTS (" +
-        "SELECT 1 FROM workflow_runs r WHERE r.id = user_messages.run_id AND (r.payload->>'status' IN ('queued', 'running') " +
+        "SELECT 1 FROM workflow_runs r WHERE r.id = user_messages.run_id AND (r.payload->>'status' IN ('queued', 'running', 'downloading') " +
         "OR r.payload->>'finishedAt' >= $2))",
       [input.now, input.finishedBefore],
     );

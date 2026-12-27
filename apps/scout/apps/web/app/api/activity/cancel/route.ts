@@ -17,6 +17,12 @@ export async function POST(request: NextRequest) {
   if (!runId) {
     return NextResponse.json({ error: "runId required" }, { status: 400 });
   }
+  if (process.env.LOCAL_NAS_ENABLED === "1") {
+    const { pollDownload } = await import("@media-track/workflow");
+    if (await pollDownload(getWorkflowRepository(), await getCurrentAccountId(), runId, true)) {
+      return NextResponse.json({ status: "cancelled" });
+    }
+  }
   const result = await getWorkflowRepository().cancelQueuedWorkflowRun(runId, await getCurrentAccountId());
   return NextResponse.json(result);
 }

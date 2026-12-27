@@ -1,3 +1,4 @@
+import { startLocal } from "./nas-workflow.js";
 import type { AssrtProviderPort } from "./subtitle-provider.js";
 import type { LanguageModel } from "ai";
 import { runKeyedPool } from "./keyed-pool.js";
@@ -487,6 +488,7 @@ export async function runQueuedType2Workflow(input: {
       input,
     );
     resolvedLlmConfig = deps.llmConfig;
+    if (deps.storageProvider === "local") return await startLocal(input.repository, claimed, deps);
     const result = await runType2InitializationV2AndPersist({
       title: claimed.title,
       season: claimed.season,
@@ -918,6 +920,7 @@ async function patrolTrackedState(args: {
       });
 
     try {
+      if (deps.storageProvider === "local") return { trackedSeasonId: season.id, ...await startLocal(input.repository, reservation.snapshot, deps) };
       let result;
       try {
         result = await runOnce();
@@ -1126,6 +1129,7 @@ async function patrolMovie(args: {
     });
 
   try {
+    if (deps.storageProvider === "local") return { trackedSeasonId: state.season.id, ...await startLocal(input.repository, reservation.snapshot, deps) };
     let result;
     try {
       result = await runOnce();
@@ -1264,6 +1268,7 @@ export async function runQueuedMovieAcquisition(input: {
       input,
     );
     resolvedLlmConfig = deps.llmConfig;
+    if (deps.storageProvider === "local") return await startLocal(input.repository, claimed, deps);
     const result = await runMovieAcquisitionV2AndPersist({
       title: claimed.title,
       categoryParentId:
@@ -1373,6 +1378,7 @@ export async function runQueuedSeriesInitialization(input: {
         "Queued series initialization run is missing its season metadata",
       );
     }
+    if (deps.storageProvider === "local") return await startLocal(input.repository, claimed, deps, seasons);
     const result = await runSeriesInitializationV2AndPersist({
       title: claimed.title,
       seasons,

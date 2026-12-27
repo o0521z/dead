@@ -1166,7 +1166,7 @@ export class SqliteWorkflowRepository implements WorkflowRepository {
         // A staging_recovery is hidden and cannot be cancelled, so it does not count.
         const hasRunning = targetSeasonIds.some((seasonId) =>
           this.selectWorkflowRuns(seasonId, storageValue).some(
-            (run) => run.status === "running" && run.kind !== "staging_recovery" &&
+            (run) => ["running", "downloading"].includes(run.status) && run.kind !== "staging_recovery" &&
               !(run.kind === "media_cleanup" && run.id === cleanup?.runId),
           ),
         );

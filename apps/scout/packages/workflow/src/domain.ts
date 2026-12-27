@@ -44,6 +44,8 @@ export function isUserVisibleNotificationKind(kind: string): boolean {
   return !(HIDDEN_NOTIFICATION_KINDS as readonly string[]).includes(kind);
 }
 export type WorkflowStatus =
+  | "downloading"
+  | "cancelled"
   | "queued"
   | "running"
   | "succeeded"
@@ -54,7 +56,7 @@ export type WorkflowStatus =
    *  releases, but NOT queued/running — the worker never claims it and it is not an
    *  "active" run (see isActiveWorkflowStatus). The air-time gate runs the agent. */
   | "reserved";
-export type ResourceType = "115" | "magnet" | "manual" | "quark" | "tianyi" | "123" | "guangya";
+export type ResourceType = "mobile" | "115" | "magnet" | "manual" | "quark" | "tianyi" | "123" | "guangya";
 export type TransferStatus = "succeeded" | "failed" | "no_target_change";
 export type Confidence = "low" | "medium" | "high";
 
@@ -156,6 +158,9 @@ export interface BroadcastEpisode {
  *  rough bar. Absent until the run starts producing work; `percent` is clamped
  *  monotonic on write. Not authoritative for anything — purely a display signal. */
 export interface WorkflowRunProgress {
+  speed?: number;
+  eta?: number | null;
+  engine?: "qb" | "aria2";
   /** Cleaned 中文 line of what the agent is doing now (no ids/paths). */
   activity: string;
   /** Coarse pipeline phase (AgentPhase): search/pick/transfer/verify/organize/mark/finalize. */
@@ -169,6 +174,7 @@ export interface WorkflowRunProgress {
 }
 
 export interface WorkflowRun {
+  download?: import("./nas-clients.js").Download;
   id: string;
   kind: WorkflowKind;
   status: WorkflowStatus;

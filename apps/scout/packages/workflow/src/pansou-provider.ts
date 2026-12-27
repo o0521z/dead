@@ -309,6 +309,7 @@ function collectLinkFacts(results: unknown[]): PanSouLinkFact[] {
 }
 
 function normalizeResourceType(rawType: string, url: string): ResourceType | null {
+  if (rawType === "mobile" || rawType === "139" || url.includes("yun.139.com/")) return "mobile";
   if (rawType === "115") {
     return "115";
   }

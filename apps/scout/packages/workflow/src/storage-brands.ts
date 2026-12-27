@@ -18,8 +18,9 @@ import { isPan123AuthError, parsePan123Uid } from "./pan123-client.js";
 import { isQuarkAuthError, parseQuarkUid } from "./quark-cookie-client.js";
 import { isTianyiAuthError, parseTianyiUid } from "./tianyi-client.js";
 
-export type StorageProvider = "pan115" | "quark" | "guangya" | "tianyi" | "pan123";
+export type StorageProvider = "local" | "pan115" | "quark" | "guangya" | "tianyi" | "pan123";
 export type ResourceProviderKind =
+  | "pansou-mobile"
   | "pansou-115"
   | "pansou-quark"
   | "pansou-magnet"
@@ -76,6 +77,12 @@ export interface StorageBrand {
 }
 
 export const STORAGE_BRANDS: StorageBrand[] = [
+  {
+    provider: "local", label: "本地 NAS", parseUid: () => "local", isAuthError: () => false,
+    resourceProviderKinds: ["prowlarr", "pansou-magnet", "pansou-tianyi", "pansou-mobile"],
+    assumeChineseSubsFromChineseTitle: false, authKind: "token",
+    provisionRootId: "/data/media", writeScope: "parents",
+  },
   {
     provider: "pan115",
     label: "115 网盘",
@@ -145,6 +152,7 @@ export const STORAGE_BRANDS: StorageBrand[] = [
  * Pure + brand-table-driven so the resource assembly stays testable.
  */
 export function allowedResourceTypesForKinds(kinds: readonly string[]): ResourceType[] {
+  if (kinds.includes("pansou-mobile")) return ["magnet", "tianyi", "mobile"];
   if (kinds.includes("pansou-quark")) {
     return ["quark"];
   }

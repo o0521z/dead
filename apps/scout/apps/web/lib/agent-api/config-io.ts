@@ -34,7 +34,8 @@ export interface AgentConfigView {
   omdbApiKey: string | null;
   tmdbApiKey: string | null;
   push: Partial<Record<PushChannelKey, string>> & { ntfy?: Omit<NtfyConfig, "token"> & { token: string | null } };
-  storages: Array<{ id: string; brand: string; name: string | null }>;
+  localNas?: Record<string, boolean>;
+  storages: Array<{ id: string; brand: string; name: string | null; freeBytes?: number }>;
 }
 
 /** Mask a secret: keep last 4 chars if long enough, else full mask. */
@@ -62,6 +63,8 @@ export async function readAgentConfig(accountId: string): Promise<AgentConfigVie
     getProwlarrConfig(settings),
     repository.listConnectedStorages(accountId),
   ]);
+  const local = storageRows.some(row => row.provider === "local");
+  const disk = local ? await (await import("node:fs/promises")).statfs("/data").catch(() => null) : null;
   const pansou = (await settings.getSetting(PANSOU_BASE_URL_SETTING_KEY))?.trim() || null;
   const tmdbKey = (await settings.getSetting(TMDB_API_KEY_SETTING_KEY))?.trim() || null;
 
@@ -95,7 +98,16 @@ export async function readAgentConfig(accountId: string): Promise<AgentConfigVie
     omdbApiKey: await resolveOmdbKey(settings) ? "***" : null,
     tmdbApiKey: maskSecret(tmdbKey),
     push,
+    ...(local && { localNas: {
+      enabled: process.env.LOCAL_NAS_ENABLED === "1",
+      qbittorrent: Boolean(process.env.QB_PASSWORD),
+      aria2: Boolean(process.env.ARIA2_RPC_SECRET),
+      prowlarr: Boolean(prowlarr.apiKey),
+      openlist: Boolean(process.env.OPENLIST_TOKEN),
+      socks5: Boolean(process.env.PROWLARR_SOCKS5),
+    } }),
     storages: storageRows.map((row) => ({
+      ...(row.provider === "local" && disk ? { freeBytes: disk.bavail * disk.bsize } : {}),
       id: row.id,
       brand: row.provider,
       name: row.label,

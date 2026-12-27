@@ -1516,7 +1516,7 @@ export class InMemoryWorkflowRepository implements WorkflowRepository {
       (snapshot) =>
         targetSeasonIds.has(snapshot.season.id) &&
         scopeMatches(scope, snapshot.accountId, snapshot.connectedStorageId) &&
-        snapshot.workflowRun.status === "running" &&
+        ["running", "downloading"].includes(snapshot.workflowRun.status) &&
         snapshot.workflowRun.kind !== "staging_recovery" &&
         !(snapshot.workflowRun.kind === "media_cleanup" && snapshot.workflowRun.id === cleanup?.runId),
     );
@@ -1957,7 +1957,7 @@ export function cloneWorkflowValue<T>(value: T): T {
 }
 
 export function isActiveWorkflowStatus(status: WorkflowStatus): boolean {
-  return status === "queued" || status === "running";
+  return status === "queued" || status === "running" || status === "downloading";
 }
 
 /** Hides rows the previous janitor wrote. */
@@ -2025,6 +2025,7 @@ export function isStaleActiveWorkflowRun(
   workflowRun: WorkflowRun,
   staleActiveRunStartedBefore: string,
 ): boolean {
+  if (workflowRun.status === "downloading") return false;
   if (workflowRun.startedAt >= staleActiveRunStartedBefore) {
     return false;
   }

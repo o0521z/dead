@@ -16,6 +16,7 @@ export interface ProwlarrResourceProviderOptions {
   fetchJson?: ProwlarrFetchJson;
   now?: () => string;
   requestTimeoutMs?: number;
+  allowTorrentUrls?: boolean;
 }
 
 interface ProwlarrFact {
@@ -38,7 +39,9 @@ export class ProwlarrResourceProvider implements ResourceProvider {
   private readonly now: () => string;
   private readonly requestTimeoutMs: number;
 
+  private readonly allowTorrentUrls: boolean;
   constructor(options: ProwlarrResourceProviderOptions) {
+    this.allowTorrentUrls = options.allowTorrentUrls ?? false;
     this.baseURL = options.baseURL.replace(/\/+$/, "");
     this.apiKey = options.apiKey;
     this.requestTimeoutMs = options.requestTimeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS;
@@ -59,7 +62,7 @@ export class ProwlarrResourceProvider implements ResourceProvider {
       releases = []; // network/parse error → empty evidence from this source
     }
 
-    const facts = collectFacts(releases);
+    const facts = collectFacts(releases, this.allowTorrentUrls);
     const snapshotId = createSnapshotId(input.keyword, facts, input.workflowRunId);
     const candidates: ResourceCandidate[] = facts.map((fact, index) => ({
       id: `${snapshotId}_candidate_${index + 1}`,
@@ -82,7 +85,7 @@ export class ProwlarrResourceProvider implements ResourceProvider {
   }
 }
 
-function collectFacts(releases: unknown[]): ProwlarrFact[] {
+function collectFacts(releases: unknown[], allowTorrentUrls: boolean): ProwlarrFact[] {
   const facts: ProwlarrFact[] = [];
   const seen = new Set<string>();
   for (const release of releases) {
@@ -92,7 +95,12 @@ function collectFacts(releases: unknown[]): ProwlarrFact[] {
     const downloadUrl = stringValue(release["downloadUrl"]);
     let infoHash = stringValue(release["infoHash"]).toLowerCase();
     let magnet: string;
-    if (infoHash) {
+    const magnetUrl = stringValue(release["magnetUrl"]);
+    if (allowTorrentUrls && magnetUrl.startsWith("magnet:")) {
+      magnet = magnetUrl;
+    } else if (allowTorrentUrls && /^https?:/.test(downloadUrl) && !infoHash) {
+      magnet = downloadUrl;
+    } else if (infoHash) {
       magnet = `magnet:?xt=urn:btih:${infoHash}`;
     } else if (downloadUrl.startsWith("magnet:")) {
       magnet = downloadUrl;

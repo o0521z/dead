@@ -29,6 +29,7 @@ export async function GET(request: NextRequest) {
   const active = activeRuns.map((snapshot) => ({
     workflowRunId: snapshot.workflowRun.id,
     status: snapshot.workflowRun.status,
+    progress: snapshot.workflowRun.progress,
     kind: snapshot.workflowRun.kind,
     title: snapshot.title.title,
     seasonNumber: snapshot.season.seasonNumber,
@@ -46,4 +47,21 @@ export async function GET(request: NextRequest) {
 
   const paused = pausedAcquisitions(await repository.listTrackedSeasonStates(accountId));
   return NextResponse.json({ active, recent, paused });
+}
+
+export async function POST(request: NextRequest) {
+  const access = await agentApiGuard(request);
+  if (access instanceof NextResponse) return access;
+  const { isDemoMode } = await import("../../../../lib/demo-mode");
+  if (isDemoMode() || process.env.LOCAL_NAS_ENABLED !== "1") {
+    return NextResponse.json({ error: "disabled" }, { status: 403 });
+  }
+  const accountId = access.accountId ?? await getOwnerAccountId();
+  const body = await request.json().catch(() => null);
+  if (typeof body?.runId !== "string" || body.action !== "cancel") {
+    return NextResponse.json({ error: "invalid action" }, { status: 400 });
+  }
+  const { pollDownload } = await import("@media-track/workflow");
+  const cancelled = await pollDownload(getWorkflowRepository(), accountId, body.runId, true);
+  return NextResponse.json({ status: cancelled ? "cancelled" : "not_cancellable" });
 }

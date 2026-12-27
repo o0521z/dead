@@ -3,7 +3,7 @@ import { finishPatrol, type PatrolCleanup } from "./patrol-digest";
 import { createHash, randomBytes } from "node:crypto";
 import { isAgentMemoryEnabled } from "./agent-memory-server";
 import { getAniListClient } from "./anilist/server-client";
-import { getServiceProxyFetch } from "./service-proxy";
+import { createSocks5Fetch, getServiceProxyFetch } from "./service-proxy";
 import { getAniListAcquisitionTarget } from "./anilist/task";
 import { aniListBroadcastSchedule, prepareAniListSeriesSeason, prepareNativeAniListTarget } from "./anilist/native-target";
 import { parseAniListCandidateId } from "./metadata/task-adapter";
@@ -2527,7 +2527,17 @@ async function getWorkerResourceProvider(
       if (prowlarr.baseURL && prowlarr.apiKey) {
         providers.push({
           name: "prowlarr",
-          provider: new ProwlarrResourceProvider({ baseURL: prowlarr.baseURL, apiKey: prowlarr.apiKey }),
+          provider: new ProwlarrResourceProvider({
+            baseURL: prowlarr.baseURL, apiKey: prowlarr.apiKey,
+            allowTorrentUrls: provider === "local",
+            ...(process.env.PROWLARR_SOCKS5 ? {
+              fetchJson: async (url, init) => {
+                const response = await createSocks5Fetch(process.env.PROWLARR_SOCKS5!)(url, { ...init, signal: AbortSignal.timeout(20000) });
+                if (!response.ok) throw Error("Prowlarr search failed");
+                return response.json();
+              },
+            } : {}),
+          }),
         });
       }
     }
@@ -2589,6 +2599,7 @@ function extractStorageCredential(
   provider: string,
   payload: unknown,
 ): { cookie: string; credential: TokenCredential | null } {
+  if (provider === "local") return { cookie: "", credential: {} };
   const brand = isRegisteredStorageProvider(provider) ? getStorageBrand(provider) : null;
   if (brand?.authKind === "token") {
     // Token brands store an opaque credential blob. It counts as "connected" iff

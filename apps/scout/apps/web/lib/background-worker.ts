@@ -243,6 +243,24 @@ export function startBackgroundWorker(options?: { pollMs?: number; runtime?: Wor
     return;
   }
   started = true;
+  if (!options?.runtime && process.env.LOCAL_NAS_ENABLED === "1") {
+    let polling = false;
+    const poll = async () => {
+      if (polling || isUpdateHoldActive(Date.now())) return;
+      polling = true;
+      try {
+        const { pollNas } = await import("@media-track/workflow");
+        const { getWorkflowRepository } = await import("./workflow-runtime");
+        await pollNas(getWorkflowRepository());
+      } catch {
+        console.warn("[nas] download poll failed");
+      } finally {
+        polling = false;
+      }
+    };
+    void poll();
+    setInterval(() => void poll(), 30000).unref();
+  }
   const pollMs = options?.pollMs ?? 3000;
   console.log(`[background-worker] started (poll ${pollMs}ms)`);
   const loadRuntime = options?.runtime ? async () => options.runtime! : defaultRuntime;
