@@ -50,3 +50,7 @@ key.properties
 *.keystore
 *.p12
 /dist/
+
+/deploy/qb-config/
+/deploy/prowlarr-config/
+/deploy/openlist-data/

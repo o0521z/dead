@@ -86,7 +86,53 @@ services:
     logging: *default-logging
     restart: unless-stopped
 
+  qbittorrent:
+    profiles: ["local-nas"]
+    image: superng6/qbittorrentee:latest
+    environment:
+      PUID: ${NAS_UID:-1000}
+      PGID: ${NAS_GID:-1000}
+      WEBUIPORT: 8080
+    ports: ["${NAS_BIND:-127.0.0.1}:8080:8080", "6881:6881", "6881:6881/udp"]
+    volumes:
+      - ./qb-config:/config
+      - "${LOCAL_MEDIA_ROOT:-/vol1/1000/dockdesk-media}:/data"
+    networks: [dockdesk-net]
+    restart: unless-stopped
+
+  prowlarr:
+    profiles: ["local-nas"]
+    image: lscr.io/linuxserver/prowlarr:latest
+    ports: ["${NAS_BIND:-127.0.0.1}:9696:9696"]
+    volumes: ["./prowlarr-config:/config"]
+    networks: [dockdesk-net]
+    restart: unless-stopped
+
+  aria2:
+    profiles: ["local-nas"]
+    build:
+      context: .
+      dockerfile: aria2.Dockerfile
+    environment:
+      ARIA2_RPC_SECRET: "${ARIA2_RPC_SECRET:-}"
+      ARIA2_CONCURRENT: "${ARIA2_CONCURRENT:-2}"
+    user: "${NAS_UID:-1000}:${NAS_GID:-1000}"
+    volumes:
+      - "${LOCAL_MEDIA_ROOT:-/vol1/1000/dockdesk-media}:/data"
+    networks: [dockdesk-net]
+    restart: unless-stopped
+
+  openlist:
+    profiles: ["local-nas"]
+    image: openlistteam/openlist:latest
+    ports: ["${NAS_BIND:-127.0.0.1}:5244:5244"]
+    volumes: ["./openlist-data:/opt/openlist/data"]
+    networks: [dockdesk-net]
+    restart: unless-stopped
+
   scout-web:
+    volumes:
+      - "${LOCAL_MEDIA_ROOT:-/vol1/1000/dockdesk-media}:/data"
     build:
       context: ../apps/scout
       args:
@@ -99,6 +145,23 @@ services:
       pansou:
         condition: service_started
     environment:
+      LOCAL_NAS_ENABLED: "${LOCAL_NAS_ENABLED:-0}"
+      QB_BASE_URL: "${QB_BASE_URL:-http://qbittorrent:8080}"
+      QB_USERNAME: "${QB_USERNAME:-admin}"
+      QB_PASSWORD: "${QB_PASSWORD:-}"
+      QB_UPLOAD_KIB: "${QB_UPLOAD_KIB:-80}"
+      PROWLARR_BASE_URL: "${PROWLARR_BASE_URL:-http://prowlarr:9696}"
+      PROWLARR_API_KEY: "${PROWLARR_API_KEY:-}"
+      PROWLARR_SOCKS5: "${PROWLARR_SOCKS5:-}"
+      ARIA2_RPC_URL: "${ARIA2_RPC_URL:-http://aria2:6800/jsonrpc}"
+      ARIA2_RPC_SECRET: "${ARIA2_RPC_SECRET:-}"
+      OPENLIST_BASE_URL: "${OPENLIST_BASE_URL:-http://openlist:5244}"
+      OPENLIST_TOKEN: "${OPENLIST_TOKEN:-}"
+      TIANYI_TEMP_PATH: "${TIANYI_TEMP_PATH:-/天翼/Scout}"
+      TIANYI_TEMP_ID: "${TIANYI_TEMP_ID:-}"
+      TIANYI_SESSION_KEY: "${TIANYI_SESSION_KEY:-}"
+      TIANYI_ACCESS_TOKEN: "${TIANYI_ACCESS_TOKEN:-}"
+      TIANYI_REFRESH_TOKEN: "${TIANYI_REFRESH_TOKEN:-}"
       MEDIA_TRACK_POSTGRES_URL: postgres://mediatrack:${POSTGRES_PASSWORD:-mediatrack}@postgres:5432/mediatrack
       PANSOU_BASE_URL: ${PANSOU_BASE_URL:-http://pansou}
       MEDIA_TRACK_SEARCH_PROVIDER: tmdb

@@ -4,10 +4,12 @@ on:
   push:
     paths:
       - 'apps/dockge/**'
+      - 'deploy/**'
       - '.github/workflows/dockge-ci.yml'
   pull_request:
     paths:
       - 'apps/dockge/**'
+      - 'deploy/**'
       - '.github/workflows/dockge-ci.yml'
 
 jobs:
