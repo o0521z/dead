@@ -54,3 +54,5 @@ key.properties
 /deploy/qb-config/
 /deploy/prowlarr-config/
 /deploy/openlist-data/
+
+/apps/mobile/build/
