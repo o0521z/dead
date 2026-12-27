@@ -136,6 +136,8 @@ export interface TrackedSeason {
 }
 
 export interface EpisodeState {
+  /** Only files imported by Scout are eligible for local cleanup. */
+  localImport?: SavedMediaFile;
   trackedSeasonId: string;
   episodeCode: string;
   airDate: string | null;

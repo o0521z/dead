@@ -64,6 +64,7 @@ export async function readAgentConfig(accountId: string): Promise<AgentConfigVie
     repository.listConnectedStorages(accountId),
   ]);
   const local = storageRows.some(row => row.provider === "local");
+  const nas = local ? await (await import("@media-track/workflow")).nasConfig(repository,accountId) : process.env;
   const disk = local ? await (await import("node:fs/promises")).statfs("/data").catch(() => null) : null;
   const pansou = (await settings.getSetting(PANSOU_BASE_URL_SETTING_KEY))?.trim() || null;
   const tmdbKey = (await settings.getSetting(TMDB_API_KEY_SETTING_KEY))?.trim() || null;
@@ -100,10 +101,10 @@ export async function readAgentConfig(accountId: string): Promise<AgentConfigVie
     push,
     ...(local && { localNas: {
       enabled: process.env.LOCAL_NAS_ENABLED === "1",
-      qbittorrent: Boolean(process.env.QB_PASSWORD),
-      aria2: Boolean(process.env.ARIA2_RPC_SECRET),
+      qbittorrent: Boolean(nas.QB_PASSWORD),
+      aria2: Boolean(nas.ARIA2_RPC_SECRET),
       prowlarr: Boolean(prowlarr.apiKey),
-      openlist: Boolean(process.env.OPENLIST_TOKEN),
+      openlist: Boolean(nas.OPENLIST_TOKEN),
       socks5: Boolean(process.env.PROWLARR_SOCKS5),
     } }),
     storages: storageRows.map((row) => ({
@@ -116,6 +117,7 @@ export async function readAgentConfig(accountId: string): Promise<AgentConfigVie
 }
 
 export interface AgentConfigWriteInput {
+  localNas?: Record<string,string>;
   llm?: { baseURL?: string; modelId?: string; apiKey?: string };
   qualityPreference?: string;
   preferredLanguage?: string;
@@ -147,6 +149,21 @@ export async function writeAgentConfig(
 
   const setAccount = (key: string, value: string) =>
     repository.setAccountSetting(accountId, key, value);
+
+  if (input.localNas !== undefined) {
+    const { nasKeys } = await import("@media-track/workflow");
+    const fail = {ok:false as const,field:"localNas",message:"本地 NAS 配置无效或未启用"};
+    if (process.env.LOCAL_NAS_ENABLED !== "1" || !input.localNas || typeof input.localNas !== "object" ||
+        Array.isArray(input.localNas) || !(await repository.listAccounts()).some(a=>a.id===accountId && a.isOwner)) return fail;
+    const values = JSON.parse(await repository.getAccountSetting(accountId,"nas_credentials") || "{}");
+    for (const [key,value] of Object.entries(input.localNas)) {
+      if (!nasKeys.some(k=>k===key) || typeof value !== "string" || isMaskedPlaceholder(value) ||
+          (key === "QB_UPLOAD_KIB" && value && !/^[1-9]\d{0,4}$/.test(value))) return fail;
+      values[key] = value;
+    }
+    await setAccount("nas_credentials",JSON.stringify(values));
+    updated.push("localNas");
+  }
 
   const secretFields: Array<[string | undefined, string]> = [
     [input.llm?.apiKey, "llm.apiKey"],

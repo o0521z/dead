@@ -2055,6 +2055,15 @@ export async function runScheduledType3(options?: { force?: boolean }): Promise<
 
 async function resolveQuarkCleanup(accountId: string, storageId: string) {
   const creds = await getAccountStorageCredentials(accountId, storageId, false);
+  if (creds?.provider === "local" && creds.status === "active" && process.env.LOCAL_NAS_ENABLED === "1") {
+    const { LocalStorageExecutor } = await import("@media-track/workflow");
+    return {
+      local: true,
+      storage: new LocalStorageExecutor(),
+      scope: { accountId, connectedStorageId: storageId },
+      protectedDirectories: new Set(["/data/media", "/data/media/Movies", "/data/media/TV", "/data/media/Anime"]),
+    };
+  }
   if (!creds || creds.provider !== "quark" || creds.status !== "active" || !creds.rootCid || !creds.cookie) return null;
   const scopeCids = [creds.rootCid, creds.moviesCid, creds.tvCid, creds.animeCid]
     .filter((id): id is string => Boolean(id));
@@ -2901,6 +2910,11 @@ async function probeStorageConnection(
   onCredentialRefresh?: ((creds: unknown) => Promise<void>) | undefined,
 ): Promise<void> {
   const { Pan115CookieClient, Pan123Client, QuarkCookieClient, TianyiClient } = await import("@media-track/workflow");
+  if (provider === "local") {
+    const { access, constants } = await import("node:fs/promises");
+    await access("/data", constants.R_OK | constants.W_OK);
+    return;
+  }
   if (provider === "guangya") {
     const blob = (credential ?? {}) as { accessToken?: string; refreshToken?: string; deviceId?: string };
     // Token-auth: validateToken() does account/v1/user/me + refresh-retry on 401;

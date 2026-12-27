@@ -118,14 +118,17 @@ describe("STORAGE_BRANDS writeScope", () => {
         cookie: "UID=1_A1_2;CID=2;SEID=3;__uid=1",
         credential: { token: "TK", accessToken: "AT", refreshToken: "RT", sessionKey: "SK" },
         scopeCids: ["scope-root"],
-        env: {},
+        env: { LOCAL_NAS_ENABLED: "1" },
       });
       const error: unknown = await executor.removeDirectory("never-listed").then(
         () => null,
         (rejected: unknown) => rejected,
       );
       expect(error).not.toBeNull();
-      if (brand.writeScope === "listed") {
+      if (brand.provider === "local") {
+        expect(String(error)).toMatch(/Outside NAS scope/);
+        expect(fetchMock).not.toHaveBeenCalled();
+      } else if (brand.writeScope === "listed") {
         // Refused from what this executor has listed, without asking the drive.
         expect(String(error)).toMatch(/WRITE_SCOPE_VIOLATION/);
         expect(fetchMock).not.toHaveBeenCalled();

@@ -5,6 +5,7 @@ import {
   mkdir,
   open,
   readdir,
+  rmdir,
   rename,
   rm,
   unlink,
@@ -220,7 +221,25 @@ export class LocalStorageExecutor implements StorageExecutor {
       );
     return { deleted: fileIds };
   }
-  async removeDirectory(id: string) {
+  async getDirectoryLocation(id: string) {
+    const dir = await this.media(id, true);
+    return { parentId: dirname(dir), name: basename(dir) };
+  }
+  async removeDirectory(
+    id: string,
+    options?: { onlyIfEmpty?: boolean; expectedParentId?: string },
+  ) {
+    if (options?.onlyIfEmpty) {
+      const dir = await this.media(id, true);
+      if (options.expectedParentId && dirname(dir) !== options.expectedParentId)
+        return { removed: false };
+      return rmdir(dir)
+        .then(() => ({ removed: true }))
+        .catch((e: NodeJS.ErrnoException) => {
+          if (e.code !== "ENOTEMPTY") throw e;
+          return { removed: false };
+        });
+    }
     await rm(await this.media(id, true), { recursive: true, force: true });
     return { removed: true };
   }

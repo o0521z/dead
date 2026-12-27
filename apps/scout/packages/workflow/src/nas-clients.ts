@@ -74,6 +74,9 @@ export class QBittorrentClient {
     await this.post("transfer/setUploadLimit", {
       limit: String((Number(this.env.QB_UPLOAD_KIB) || 80) * 1024),
     });
+    const categories = await (await this.post("torrents/categories")).json();
+    if (!Object.hasOwn(categories, category))
+      await this.post("torrents/createCategory", { category });
     const dir = "/data/downloads/qb/" + job.id;
     const r = await this.post("torrents/add", {
       urls: url,
@@ -176,7 +179,14 @@ export class Aria2Client {
       },
     );
     const reply = await r.json();
-    if (reply.error) throw Error("aria2 RPC " + method + " failed");
+    if (reply.error) {
+      if (
+        method === "tellStatus" &&
+        /not found/i.test(String(reply.error.message))
+      )
+        return { status: "removed", missing: true };
+      throw Error("aria2 RPC " + method + " failed");
+    }
     return reply.result;
   }
   async add(
@@ -228,7 +238,7 @@ export class Aria2Client {
       const r = await this.rpc("tellStatus", gid);
       if (!["removed", "complete", "error"].includes(r.status))
         await this.rpc("forceRemove", gid);
-      await this.rpc("removeDownloadResult", gid);
+      if (!r.missing) await this.rpc("removeDownloadResult", gid);
       job.gids = job.gids?.filter((id) => id !== gid) ?? [];
     }
   }
@@ -254,7 +264,10 @@ export class OpenListClient {
   async submit(job: Download, c: ResourceCandidate, aria: Aria2Client) {
     const url = new URL(String(c.providerPayload["url"]));
     const password = String(c.providerPayload["password"] || "");
-    const code = url.searchParams.get("code") || basename(url.pathname);
+    const code =
+      url.searchParams.get("code") ||
+      url.hash.match(/#\/w\/i\/([\w-]+)/)?.[1] ||
+      basename(url.pathname);
     if (!/^[\w-]+$/.test(code) || !/^[\w-]*$/.test(password))
       throw new DownloadFailure();
     let root: string;

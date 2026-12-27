@@ -330,6 +330,7 @@ interface QuarkCleanupContext {
   repository: WorkflowRepository;
   scope: { accountId: string; connectedStorageId: string | null };
   storage: Pick<QuarkStorageExecutor, "deleteFiles" | "listTree" | "getDirectoryLocation" | "removeDirectory"> | null;
+  local?: boolean;
   protectedDirectories: ReadonlySet<string>;
   now: Date;
 }
@@ -415,7 +416,11 @@ export async function cleanupQuarkWork(
     return storage ? null : "quark_unavailable";
   };
   const check = async (states: TrackedSeasonState[]) => {
-    const files = await readFiles();
+    const files = input.local
+      ? states.flatMap(({season,episodes}) => episodes.flatMap(({localImport}) =>
+          localImport && localImport.directoryId === season.storageDirectoryId
+            ? [{...localImport, seasonNumber:season.seasonNumber}] : []))
+      : await readFiles();
     const completedAt = await backfillMediaCompletion(repository, states, files, now);
     return { files, completedAt, status: validate(files, states, completedAt) };
   };

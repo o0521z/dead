@@ -17,9 +17,10 @@ function makeGuangYaJwt(payload: Record<string, unknown>): string {
 }
 
 describe("storage brand registry", () => {
-  it("registers exactly pan115 + quark + guangya + tianyi + pan123", () => {
+  it("registers exactly pan115 + quark + guangya + tianyi + pan123 + local", () => {
     expect(STORAGE_BRANDS.map((b) => b.provider).sort()).toEqual([
       "guangya",
+      "local",
       "pan115",
       "pan123",
       "quark",
@@ -82,7 +83,7 @@ describe("storage brand registry", () => {
     const { brandsSupportingProwlarr, brandSupportsProwlarr } = await import("../src/index.js");
     const labels = brandsSupportingProwlarr();
     // 115 / 光鸭 / 123 carry "prowlarr"; 夸克 / 天翼 don't (share-link only).
-    expect(labels).toEqual(["115 网盘", "光鸭云盘", "123网盘"]);
+    expect(labels).toEqual(["本地 NAS", "115 网盘", "光鸭云盘", "123网盘"]);
     // Consistent with the per-provider predicate — same source of truth.
     for (const brand of STORAGE_BRANDS) {
       expect(labels.includes(brand.label)).toBe(brandSupportsProwlarr(brand.provider));

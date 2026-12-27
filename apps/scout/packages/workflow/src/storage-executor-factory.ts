@@ -39,7 +39,7 @@ export function createExecutorForBrand(input: {
   onCredentialRefresh?: (creds: unknown) => void | Promise<void>;
 }): StorageExecutor {
   if (input.provider === "local") {
-    if (process.env.LOCAL_NAS_ENABLED !== "1") throw Error("NAS disabled");
+    if ((input.env ?? process.env).LOCAL_NAS_ENABLED !== "1") throw Error("NAS disabled");
     return new LocalStorageExecutor();
   }
   if (input.provider === "pan115") {

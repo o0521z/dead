@@ -1736,7 +1736,7 @@ export class SqliteWorkflowRepository implements WorkflowRepository {
         .prepare(
           "SELECT 1 FROM workflow_runs " +
             "WHERE account_id = ? AND connected_storage_id = ? " +
-            "AND json_extract(payload, '$.status') IN ('queued', 'running') " +
+            "AND json_extract(payload, '$.status') IN ('queued', 'running', 'downloading') " +
             "LIMIT 1",
         )
         .get(accountId, storageId);
@@ -2133,7 +2133,7 @@ export class SqliteWorkflowRepository implements WorkflowRepository {
     return this.db
       .prepare(
         "UPDATE user_messages SET status = 'pending', urgent = 0, run_id = NULL, updated_at = ? WHERE status = 'processing' AND NOT EXISTS (" +
-          "SELECT 1 FROM workflow_runs r WHERE r.id = user_messages.run_id AND (json_extract(r.payload, '$.status') IN ('queued', 'running') " +
+          "SELECT 1 FROM workflow_runs r WHERE r.id = user_messages.run_id AND (json_extract(r.payload, '$.status') IN ('queued', 'running', 'downloading') " +
           "OR json_extract(r.payload, '$.finishedAt') >= ?))",
       )
       .run(input.now, input.finishedBefore).changes;

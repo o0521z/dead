@@ -3,6 +3,7 @@ import {
   createEpisodeStates,
   episodeNumberFromCode,
   finishPatrol,
+  isMovieUnreleased,
   resetPatrol,
   type AcquisitionSeasonScope,
   type ResourceCandidate,
@@ -27,10 +28,28 @@ type Deps = {
   model: LanguageModel;
   resourceProvider: ResourceProvider;
 };
-const clients = () => ({
-  qb: new QBittorrentClient(),
-  aria2: new Aria2Client(),
-  cloud: new OpenListClient(),
+export const nasKeys = [
+  "QB_USERNAME",
+  "QB_PASSWORD",
+  "QB_UPLOAD_KIB",
+  "ARIA2_RPC_SECRET",
+  "OPENLIST_TOKEN",
+  "TIANYI_SESSION_KEY",
+  "TIANYI_ACCESS_TOKEN",
+  "TIANYI_REFRESH_TOKEN",
+] as const;
+export async function nasConfig(repo: WorkflowRepository, accountId: string) {
+  const saved = JSON.parse(
+    (await repo.getAccountSetting(accountId, "nas_credentials")) || "{}",
+  );
+  const env = { ...process.env };
+  for (const key of nasKeys) if (saved[key]) env[key] = saved[key];
+  return env;
+}
+const clients = (env = process.env) => ({
+  qb: new QBittorrentClient(env),
+  aria2: new Aria2Client(env),
+  cloud: new OpenListClient(env),
 });
 type Clients = ReturnType<typeof clients>;
 export function rankSources(
@@ -55,12 +74,17 @@ export function rankSources(
   // PanSou does not report swarm health. Prefer a verified free share to unknown peers.
   return free.length && env.OPENLIST_TOKEN && env.ARIA2_RPC_SECRET ? free : bt;
 }
-async function choose(s: Snapshot, deps: Deps, codes: string[]) {
+async function choose(
+  s: Snapshot,
+  deps: Deps,
+  codes: string[],
+  env: NodeJS.ProcessEnv,
+) {
   const result = await deps.resourceProvider.search({
     keyword: s.title.title,
     workflowRunId: s.workflowRun.id,
   });
-  const options = rankSources(result.candidates).slice(0, 50);
+  const options = rankSources(result.candidates, env).slice(0, 50);
   if (!options.length) return;
   const { text } = await generateText({
     model: deps.model,
@@ -180,7 +204,11 @@ async function clean(
   await saveProgress(repo, s, job);
   try {
     await api[job.engine].remove(job);
-    if (job.engine === "aria2") await api.cloud.remove(job);
+    if (job.engine === "aria2") {
+      await api.cloud.remove(job);
+      delete job.mount;
+      delete job.temp;
+    }
     await storage.cleanDownload(job.engine, job.id);
   } catch {
     await saveProgress(repo, s, job);
@@ -196,7 +224,8 @@ async function start(
 ) {
   const { season, title } = s;
   const movie = title.type === "movie";
-  const api = clients();
+  const env = await nasConfig(repo, s.accountId!);
+  const api = clients(env);
   const { directory } = await storage.directory(title, season.seasonNumber);
   season.storageDirectoryId = directory;
   const previous = s.episodes;
@@ -221,15 +250,19 @@ async function start(
     .map((e) => e.episodeCode);
   if (
     movie &&
-    title.releaseDate &&
-    title.releaseDate > new Date().toISOString().slice(0, 10)
+    isMovieUnreleased(
+      title.releaseDate,
+      new Date().toISOString(),
+      title.anilistStatus,
+      title.tmdbStatus,
+    )
   ) {
     s.workflowRun.status = "reserved";
     await repo.saveWorkflowRunSnapshot(s);
     return "reserved" as const;
   }
   if (!codes.length) return finish(repo, s, "succeeded", codes);
-  const candidate = await choose(s, deps, codes);
+  const candidate = await choose(s, deps, codes, env);
   if (!candidate) return finish(repo, s, "no_coverage", codes);
   const job: Download = {
     id: crypto.randomUUID(),
@@ -293,13 +326,17 @@ export async function startLocal(
   };
 }
 
-const locks = new Set<string>();
+// Next loads instrumentation and API routes in separate module bundles.
+const worker = globalThis as typeof globalThis & {
+  nasDownloadLocks?: Set<string>;
+};
+const locks = (worker.nasDownloadLocks ??= new Set<string>());
 export async function pollDownload(
   repo: WorkflowRepository,
   accountId: string,
   id: string,
   cancel = false,
-  api = clients(),
+  api?: Clients,
   storage = new LocalStorageExecutor(),
 ) {
   if (locks.has(id)) return false;
@@ -308,6 +345,7 @@ export async function pollDownload(
     const s = await repo.getWorkflowRunSnapshot(id, accountId);
     const job = s?.workflowRun.download;
     if (!s || !job || s.workflowRun.status !== "downloading") return false;
+    api ??= clients(await nasConfig(repo, accountId));
     if (cancel && job.cleanup) return false;
     if (cancel) job.cleanup = "cancelled";
     if (!job.cleanup) {
@@ -331,6 +369,12 @@ export async function pollDownload(
               code,
             );
             mark(s, code, path);
+            const episode = s.episodes.find((e) => e.episodeCode === code)!;
+            episode.localImport = {
+              fileId: path,
+              directoryId: s.season.storageDirectoryId,
+              acquiredAt: episode.obtainedAt!,
+            };
             await saveProgress(repo, s, job);
           }
           const count = s.episodes.filter(
