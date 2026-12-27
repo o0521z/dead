@@ -10,6 +10,17 @@
 # 已有旧容器数据时：可通过 .env 中的 DOCKGE_DATA_DIR / DOCKGE_STACKS_DIR
 # 与外部卷名平滑挂载，无需迁移数据。
 
+# 不继承 Docker 客户端注入的代理。索引和元数据的代理按服务配置。
+x-direct: &direct
+  HTTP_PROXY: ""
+  HTTPS_PROXY: ""
+  ALL_PROXY: ""
+  http_proxy: ""
+  https_proxy: ""
+  all_proxy: ""
+  NO_PROXY: "*"
+  no_proxy: "*"
+
 x-default-logging: &default-logging
   driver: json-file
   options:
@@ -90,6 +101,7 @@ services:
     profiles: ["local-nas"]
     image: superng6/qbittorrentee:latest
     environment:
+      <<: *direct
       PUID: ${NAS_UID:-1000}
       PGID: ${NAS_GID:-1000}
       WEBUIPORT: 8080
@@ -110,10 +122,17 @@ services:
 
   aria2:
     profiles: ["local-nas"]
-    build:
-      context: .
-      dockerfile: aria2.Dockerfile
+    image: p3terx/aria2-pro:latest
+    # Bypass the image's default /downloads configuration and enforce direct RPC downloads.
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        case "$$ARIA2_CONCURRENT" in 1|2) ;; *) echo 'ARIA2_CONCURRENT must be 1 or 2' >&2; exit 1;; esac
+        exec aria2c --no-conf --enable-rpc --rpc-listen-all --rpc-secret="$${ARIA2_RPC_SECRET:?required}" \
+          --max-concurrent-downloads="$$ARIA2_CONCURRENT" --continue=true --dir=/data/downloads/aria2 \
+          --auto-file-renaming=false --allow-overwrite=false --all-proxy=''
     environment:
+      <<: *direct
       ARIA2_RPC_SECRET: "${ARIA2_RPC_SECRET:-}"
       ARIA2_CONCURRENT: "${ARIA2_CONCURRENT:-2}"
     user: "${NAS_UID:-1000}:${NAS_GID:-1000}"

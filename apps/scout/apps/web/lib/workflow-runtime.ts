@@ -2550,6 +2550,8 @@ async function getWorkerResourceProvider(
         });
       }
     }
+    // Keep Prowlarr swarm health when PanSou also lists the same hash.
+    if (provider === "local") providers.reverse();
     return providers.length > 1
       ? new CompositeResourceProvider({ providers })
       : providers[0]!.provider;

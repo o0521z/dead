@@ -65,7 +65,11 @@ export class QBittorrentClient {
         password: this.env.QB_PASSWORD || "",
       });
       this.cookie = login.headers.get("set-cookie")?.split(";")[0] ?? "";
-      if ((await login.text()).trim() !== "Ok." || !this.cookie)
+      // Web API 2.16 returns 204 with a port-specific cookie, older releases return Ok.
+      if (
+        !this.cookie ||
+        (login.status !== 204 && (await login.text()).trim() !== "Ok.")
+      )
         throw Error("qB login failed");
     }
     return call(method, args);
@@ -86,7 +90,13 @@ export class QBittorrentClient {
       autoTMM: "false",
       stopCondition: "MetadataReceived",
     });
-    if ((await r.text()).startsWith("Fails")) throw new DownloadFailure();
+    const result = (await r.text()).trim();
+    if (result.startsWith("Fails")) throw new DownloadFailure();
+    if (result.startsWith("{")) {
+      const reply = JSON.parse(result);
+      if (reply.failure_count || (!reply.success_count && !reply.pending_count))
+        throw new DownloadFailure();
+    }
   }
   private async info(job: Download) {
     const rows = await (

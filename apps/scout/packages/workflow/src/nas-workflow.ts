@@ -194,6 +194,48 @@ async function saveProgress(
   };
   await repo.saveWorkflowRunSnapshot(s);
 }
+async function removeDownload(
+  job: Download,
+  api: Clients,
+  storage: LocalStorageExecutor,
+) {
+  await api[job.engine].remove(job);
+  if (job.engine === "aria2") {
+    await api.cloud.remove(job);
+    delete job.mount;
+    delete job.temp;
+  }
+  await storage.cleanDownload(job.engine, job.id);
+}
+
+// A downloader outage must not prevent the patrol breaker from recording a
+// timeout. Persist unfinished cleanup separately from the terminal run.
+// Serialize account-setting updates across overlapping cancellation requests.
+const cleanupKey = "nas_cleanup_pending";
+const shared = globalThis as typeof globalThis & {
+  nasCleanupWrite?: Promise<void>;
+};
+async function updateCleanup(
+  repo: WorkflowRepository,
+  accountId: string,
+  job: Download,
+  done = false,
+) {
+  const write = (shared.nasCleanupWrite ?? Promise.resolve()).then(async () => {
+    const pending = JSON.parse(
+      (await repo.getAccountSetting(accountId, cleanupKey)) || "{}",
+    );
+    if (done) delete pending[job.id];
+    else pending[job.id] = job;
+    await repo.setAccountSetting(
+      accountId,
+      cleanupKey,
+      JSON.stringify(pending),
+    );
+  });
+  shared.nasCleanupWrite = write.catch(() => {});
+  await write;
+}
 async function clean(
   repo: WorkflowRepository,
   s: Snapshot,
@@ -203,16 +245,13 @@ async function clean(
 ) {
   await saveProgress(repo, s, job);
   try {
-    await api[job.engine].remove(job);
-    if (job.engine === "aria2") {
-      await api.cloud.remove(job);
-      delete job.mount;
-      delete job.temp;
-    }
-    await storage.cleanDownload(job.engine, job.id);
+    await removeDownload(job, api, storage);
   } catch {
-    await saveProgress(repo, s, job);
-    return "downloading" as const;
+    await updateCleanup(repo, s.accountId!, job);
+    s.workflowRun.auditEvents.push({
+      type: "cleanup_pending",
+      message: "下载器或临时存储暂不可用，后台将继续清理",
+    });
   }
   return finish(repo, s, job.cleanup!, job.codes);
 }
@@ -421,6 +460,21 @@ export async function pollNas(repo: WorkflowRepository) {
         tvCid: "/data/media/TV",
         animeCid: "/data/media/Anime",
       });
+    }
+    const pending: Record<string, Download> = JSON.parse(
+      (await repo.getAccountSetting(account.id, cleanupKey)) || "{}",
+    );
+    for (const job of Object.values(pending)) {
+      try {
+        await removeDownload(
+          job,
+          clients(await nasConfig(repo, account.id)),
+          new LocalStorageExecutor(),
+        );
+        await updateCleanup(repo, account.id, job, true);
+      } catch {
+        // Preserve this job for the next tick without blocking other downloads.
+      }
     }
     for (const s of await repo.listActiveWorkflowRuns(account.id)) {
       if (s.workflowRun.status === "downloading")

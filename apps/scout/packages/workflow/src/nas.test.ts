@@ -1,3 +1,4 @@
+import { MockLanguageModelV3 } from "ai/test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   mkdtemp,
@@ -202,44 +203,50 @@ it("Prowlarr allows torrent URLs only for NAS and ignores dead swarms", async ()
     (await new ProwlarrResourceProvider(options).search(query)).candidates,
   ).toEqual([]);
 });
-it("qB authenticates, stops for metadata, skips other episodes and deletes only its own task", async () => {
-  const calls = new Map<string, URLSearchParams>();
-  vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
-    const key = url.split("/").pop()!;
-    calls.set(key, init.body as URLSearchParams);
-    if (key === "login")
-      return new Response("Ok.", {
-        headers: { "Set-Cookie": "SID=123; Path=/" },
-      });
-    expect(init.headers).toMatchObject({ Cookie: "SID=123" });
-    if (key === "categories") return Response.json({});
-    if (key === "info")
-      return Response.json([
-        {
-          hash: "mine",
-          save_path: "/data/downloads/qb/test",
-          eta: 9,
-          dlspeed: 22,
-        },
-      ]);
-    if (key === "files")
-      return Response.json(
-        ["S01E01.mkv", "S01E02.mkv", "S02E02.mkv", "notes.txt"].map(
-          (name, index) => ({ index, name, size: 100, progress: 0.5 }),
-        ),
-      );
-    return new Response("Ok.");
-  });
-  const qb = new QBittorrentClient(),
-    j = job();
-  await qb.add(j, "magnet:?xt=urn:btih:a", "tv");
-  expect(calls.get("add")?.get("stopCondition")).toBe("MetadataReceived");
-  expect(await qb.poll(j)).toMatchObject({ percent: 50, speed: 22, eta: 9 });
-  expect(calls.get("filePrio")?.get("id")).toBe("0|2|3");
-  expect(calls.get("filePrio")?.get("priority")).toBe("0");
-  await qb.remove(j);
-  expect(calls.get("delete")?.get("deleteFiles")).toBe("true");
-});
+it.each([200, 204])(
+  "qB authenticates (%i), stops for metadata, skips other episodes and deletes only its own task",
+  async (status) => {
+    const calls = new Map<string, URLSearchParams>();
+    vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+      const key = url.split("/").pop()!;
+      calls.set(key, init.body as URLSearchParams);
+      if (key === "login")
+        return new Response(status === 204 ? null : "Ok.", {
+          status,
+          headers: { "Set-Cookie": "SID=123; Path=/" },
+        });
+      expect(init.headers).toMatchObject({ Cookie: "SID=123" });
+      if (key === "add" && status === 204)
+        return Response.json({ success_count: 1, failure_count: 0 });
+      if (key === "categories") return Response.json({});
+      if (key === "info")
+        return Response.json([
+          {
+            hash: "mine",
+            save_path: "/data/downloads/qb/test",
+            eta: 9,
+            dlspeed: 22,
+          },
+        ]);
+      if (key === "files")
+        return Response.json(
+          ["S01E01.mkv", "S01E02.mkv", "S02E02.mkv", "notes.txt"].map(
+            (name, index) => ({ index, name, size: 100, progress: 0.5 }),
+          ),
+        );
+      return new Response("Ok.");
+    });
+    const qb = new QBittorrentClient(),
+      j = job();
+    await qb.add(j, "magnet:?xt=urn:btih:a", "tv");
+    expect(calls.get("add")?.get("stopCondition")).toBe("MetadataReceived");
+    expect(await qb.poll(j)).toMatchObject({ percent: 50, speed: 22, eta: 9 });
+    expect(calls.get("filePrio")?.get("id")).toBe("0|2|3");
+    expect(calls.get("filePrio")?.get("priority")).toBe("0");
+    await qb.remove(j);
+    expect(calls.get("delete")?.get("deleteFiles")).toBe("true");
+  },
+);
 it("OpenList mobile mount supplies headers to aria2, then releases temporary storage", async () => {
   const j = { ...job(), engine: "aria2" as const };
   const methods: string[] = [];
@@ -348,4 +355,69 @@ it("rejects cross-account cancellation and never imports cancelled files", async
   expect(
     (await repo.getWorkflowRunSnapshot("run", "owner"))?.workflowRun.status,
   ).toBe("cancelled");
+});
+
+it("selects once before dispatch and never calls the model from progress polls", async () => {
+  const generate = vi.fn(async () => ({
+    content: [{ type: "text" as const, text: "1" }],
+    finishReason: { unified: "stop" as const, raw: "stop" },
+    usage: {
+      inputTokens: {
+        total: undefined,
+        noCache: undefined,
+        cacheRead: undefined,
+        cacheWrite: undefined,
+      },
+      outputTokens: { total: undefined, text: undefined, reasoning: undefined },
+    },
+    warnings: [],
+  }));
+  const model = new MockLanguageModelV3({ doGenerate: generate });
+  const resourceProvider = {
+    search: vi.fn(async () => ({
+      id: "s",
+      keyword: "星海",
+      provider: "test",
+      createdAt: new Date().toISOString(),
+      candidates: [
+        {
+          ...candidate,
+          type: "magnet" as const,
+          providerPayload: { url: "magnet:?xt=urn:btih:test", seeders: 4 },
+        },
+      ],
+    })),
+  };
+  const add = vi.spyOn(QBittorrentClient.prototype, "add").mockResolvedValue();
+  await storage.importVideo(await source(), title, 1, "S01E01");
+  await startLocal(repo, s, { storage, resourceProvider, model });
+  expect(add).toHaveBeenCalledWith(
+    expect.objectContaining({ codes: ["S01E02"] }),
+    "magnet:?xt=urn:btih:test",
+    "tv",
+  );
+  const clients = api();
+  vi.spyOn(clients.qb, "poll").mockResolvedValue({
+    bytes: 10,
+    speed: 5,
+    percent: 20,
+    eta: 8,
+  });
+  await pollDownload(repo, "owner", "run", false, clients, storage);
+  await pollDownload(repo, "owner", "run", false, clients, storage);
+  expect(generate).toHaveBeenCalledTimes(1);
+  expect(resourceProvider.search).toHaveBeenCalledTimes(1);
+});
+it("retains pending cleanup when an offline downloader times out", async () => {
+  await pending({ ...job(), changed: 0 });
+  const clients = api();
+  vi.spyOn(clients.qb, "poll").mockRejectedValue(Error("offline"));
+  vi.spyOn(clients.qb, "remove").mockRejectedValue(Error("offline"));
+  await pollDownload(repo, "owner", "run", false, clients, storage);
+  expect(
+    (await repo.getWorkflowRunSnapshot("run", "owner"))?.workflowRun.status,
+  ).toBe("failed");
+  expect(
+    await repo.getAccountSetting("owner", "nas_cleanup_pending"),
+  ).toContain("test");
 });
