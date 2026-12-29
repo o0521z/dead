@@ -11,8 +11,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 void main() {
   testWidgets('dock keeps targets in safe bounds after rotation and scaling',
       (tester) async {
-    final semantics = tester.ensureSemantics();
-    addTearDown(semantics.dispose);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     for (final size in [const Size(320, 640), const Size(640, 320)]) {

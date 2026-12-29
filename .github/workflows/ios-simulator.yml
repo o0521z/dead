@@ -37,7 +37,7 @@ jobs:
         run: flutter test --no-pub --reporter json test/widget_smoke_test.dart 2>&1 | python3 ../../.github/ios-test-report.py
       - name: Debug simulator build (lib/main.dart)
         id: build
-        if: "!cancelled() && steps.deps.outcome == 'success' && !startsWith(github.event.head_commit.message, 'Test diagnostics only:')"
+        if: "!cancelled() && steps.deps.outcome == 'success'"
         run: flutter build ios --simulator --debug --no-codesign --no-pub -t lib/main.dart
       - name: Select and boot available iPhone
         id: boot

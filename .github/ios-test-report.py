@@ -12,8 +12,8 @@ for line in sys.stdin:
     if kind == 'testStart':
         test = event['test']
         print('Test', test['id'], 'line', test.get('line'))
-    if kind == 'error':
-        error = event.get('error', '')
+    if kind in ('error', 'print'):
+        error = event.get('error', event.get('message', ''))
         stack = event.get('stackTrace', '')
         locations = re.findall(r'[a-z_]+\.dart:\d+(?::\d+)?', error + stack)
         categories = re.findall(
@@ -24,7 +24,8 @@ for line in sys.stdin:
             r'not reset|invariant|not empty|did not complete|'
             r'offset|No element|Too many elements|'
             r'Finder|Semantics|Platform|resampling|binding', error)
-        print('Failure', event.get('testID'), categories[:25], locations[:20])
+        if categories or locations or kind == 'error':
+            print('Diagnostic', event.get('testID'), categories[:25], locations[:20])
     if kind == 'testDone' and event.get('result') != 'success':
         print('Failed test', event['testID'])
     if kind == 'done':
