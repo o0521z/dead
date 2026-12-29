@@ -2,6 +2,7 @@ name: Mobile CI
 
 on:
   push:
+    branches-ignore: ["test/dockdesk-ios-simulator-20261230-fd39a033"]
     paths:
       - 'apps/mobile/**'
       - '.github/workflows/mobile-ci.yml'
