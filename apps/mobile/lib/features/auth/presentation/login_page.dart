@@ -1,3 +1,4 @@
+import 'package:dockdesk/core/theme/ios_display.dart' show isDockIos;
 import 'package:dockdesk/core/widgets/dock_button.dart';
 import 'package:dio/dio.dart';
 import 'package:material_ui/material_ui.dart';
@@ -224,6 +225,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
     final recent = ref.watch(recentNodesProvider).valueOrNull ?? const [];
+    final ios = isDockIos;
     final hasSession = ref.watch(authProvider) != null;
     return Scaffold(
       appBar: hasSession ? AppBar(leading: dockBackAction(context), title: const Text('添加节点')) : null,
@@ -234,6 +236,9 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                 constraints: const BoxConstraints(maxWidth: 520),
                 child: ListView(
                     controller: _scroll,
+                    keyboardDismissBehavior: ios
+                        ? ScrollViewKeyboardDismissBehavior.onDrag
+                        : ScrollViewKeyboardDismissBehavior.manual,
                     padding: const EdgeInsets.all(16),
                     children: [
                       const SizedBox(height: 18),
@@ -272,6 +277,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                                     children: [
                                       DropdownButtonFormField<String>(
                                           key: ValueKey(_scheme),
+                                          isExpanded: ios,
                                           initialValue: _scheme,
                                           decoration: const InputDecoration(
                                               labelText: '协议'),
@@ -288,48 +294,44 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                                               : (value) => setState(
                                                   () => _scheme = value!)),
                                       const SizedBox(height: 12),
-                                      Row(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            Expanded(
-                                                flex: 3,
-                                                child: TextFormField(
-                                                    controller: _host,
-                                                    decoration:
-                                                        const InputDecoration(
-                                                            labelText:
-                                                                'IP / 域名'),
-                                                    keyboardType:
-                                                        TextInputType.url,
-                                                    validator: _validateHost)),
-                                            const SizedBox(width: 10),
-                                            Expanded(
-                                                flex: 2,
-                                                child: TextFormField(
-                                                    controller: _port,
-                                                    decoration:
-                                                        const InputDecoration(
-                                                            labelText: '端口'),
-                                                    keyboardType:
-                                                        TextInputType.number,
-                                                    inputFormatters: [
-                                                      FilteringTextInputFormatter
-                                                          .digitsOnly
-                                                    ],
-                                                    validator: (value) {
-                                                      final port = int.tryParse(
-                                                          value ?? '');
-                                                      return port != null &&
-                                                              port > 0 &&
-                                                              port <= 65535
-                                                          ? null
-                                                          : '端口无效';
-                                                    })),
-                                          ]),
+                                      _AddressFields(
+                                        host: TextFormField(
+                                          controller: _host,
+                                          textInputAction: ios ? TextInputAction.next : null,
+                                          decoration:
+                                              const InputDecoration(
+                                                  labelText:
+                                                      'IP / 域名'),
+                                          keyboardType:
+                                              TextInputType.url,
+                                          validator: _validateHost,
+                                        ),
+                                        port: TextFormField(
+                                          controller: _port,
+                                          decoration:
+                                              const InputDecoration(
+                                                  labelText: '端口'),
+                                          keyboardType:
+                                              TextInputType.number,
+                                          inputFormatters: [
+                                            FilteringTextInputFormatter
+                                                .digitsOnly
+                                          ],
+                                          validator: (value) {
+                                            final port = int.tryParse(
+                                                value ?? '');
+                                            return port != null &&
+                                                    port > 0 &&
+                                                    port <= 65535
+                                                ? null
+                                                : '端口无效';
+                                          },
+                                        ),
+                                      ),
                                       const SizedBox(height: 12),
                                       TextFormField(
                                           controller: _user,
+                                          textInputAction: ios ? TextInputAction.next : null,
                                           decoration: const InputDecoration(
                                               labelText: '账号'),
                                           autofillHints: const [
@@ -339,6 +341,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                                       const SizedBox(height: 12),
                                       TextFormField(
                                           controller: _password,
+                                          textInputAction: ios ? TextInputAction.done : null,
                                           obscureText: _hidden,
                                           validator: _validateCredentials,
                                           autofillHints: const [
@@ -393,10 +396,10 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                                         Padding(
                                             padding: const EdgeInsets.only(
                                                 bottom: 12),
-                                            child: Text(_error!,
+                                            child: Semantics(liveRegion: ios, child: Text(_error!,
                                                 style: TextStyle(
                                                     color:
-                                                        colors.statusError))),
+                                                        colors.statusError)))),
                                       DockPrimaryButton(loading: _busy, onPressed: _submit, child: const Text('登录并同步 Docker 项目')),
                                     ]),
                               ))),
@@ -457,6 +460,32 @@ class _LoginPageState extends ConsumerState<LoginPage> {
   }
 }
 
+class _AddressFields extends StatelessWidget {
+  const _AddressFields({required this.host, required this.port});
+  final Widget host;
+  final Widget port;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!isDockIos) {
+      return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Expanded(flex: 3, child: host),
+        const SizedBox(width: 10),
+        Expanded(flex: 2, child: port),
+      ]);
+    }
+    // Keep the same field elements and focus when rotating with the keyboard up.
+    return LayoutBuilder(builder: (context, box) {
+      final stacked = box.maxWidth < MediaQuery.textScalerOf(context).scale(16) * 18;
+      final width = box.maxWidth - 10;
+      return Wrap(spacing: 10, runSpacing: 12, children: [
+        SizedBox(width: stacked ? box.maxWidth : width * .6, child: host),
+        SizedBox(width: stacked ? box.maxWidth : width * .4, child: port),
+      ]);
+    });
+  }
+}
+
 class TotpDialog extends StatefulWidget {
   const TotpDialog({super.key, this.isMock = false});
   final bool isMock;
@@ -468,6 +497,7 @@ class _TotpDialogState extends State<TotpDialog> {
   String _code = '';
   @override
   Widget build(BuildContext context) => AlertDialog(
+        scrollable: isDockIos,
         title: const Text('双重身份验证'),
         content: TextField(
             autofocus: true,

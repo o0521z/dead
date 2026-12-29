@@ -1,3 +1,4 @@
+import 'package:dockdesk/core/theme/ios_display.dart' show isDockIos;
 import 'package:dockdesk/core/widgets/dock_button.dart';
 import 'package:flutter/foundation.dart';
 import 'package:cupertino_ui/cupertino_ui.dart';
@@ -129,7 +130,12 @@ class _InAppWebViewPageState extends State<InAppWebViewPage> {
                   onPressed: _external,
                   icon: const Icon(Icons.open_in_new)),
             ]),
-        body: Column(children: [
+        body: SafeArea(
+          top: false,
+          bottom: isDockIos,
+          left: isDockIos,
+          right: isDockIos,
+          child: Column(children: [
           if (_loading) const LinearProgressIndicator(),
           Expanded(
               child: _error != null
@@ -165,6 +171,6 @@ class _InAppWebViewPageState extends State<InAppWebViewPage> {
                               child: DockTextButton(
                                   onPressed: _external,
                                   child: const Text('在浏览器中打开')))),
-        ]),
+        ])),
       );
 }

@@ -1,3 +1,5 @@
+import 'package:dockdesk/core/widgets/ios_dock.dart';
+import 'package:dockdesk/core/theme/ios_display.dart' show isDockIos;
 import 'package:dockdesk/core/widgets/dock_button.dart';
 import 'dart:async';
 
@@ -240,45 +242,58 @@ class _DiscoverState extends ConsumerState<ScoutDiscoverPage>
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final feed = _feed;
-    return Scaffold(
-        bottomNavigationBar: prism.NavigationDock(
-          destinations: _tabs,
-          selectedIndex: _tab,
-          onSelected: (i) {
-            if (i == _tab) return;
-            _x.value = 0;
-            setState(() => _tab = i);
-            unawaited(_load(i));
-          },
+    final ios = isDockIos;
+    final reduce = ios && MediaQuery.disableAnimationsOf(context);
+
+    void changeCategory(int index) {
+      if (index == _tab) return;
+      _x.value = 0;
+      setState(() => _tab = index);
+      unawaited(_load(index));
+    }
+
+    final title = DecoratedBox(
+      decoration: BoxDecoration(
+        color: colors.primaryContainer,
+        borderRadius: BorderRadius.circular(30),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: 15,
+          vertical: 9,
         ),
+        child: Text(
+          _titles[_tab],
+          style: TextStyle(
+            color: colors.onPrimaryContainer,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ),
+    );
+    return Scaffold(
+        bottomNavigationBar: ios
+            ? IosDock(
+                labels: [for (final tab in _tabs) tab.label],
+                icons: const [Icons.movie_outlined, Icons.tv, Icons.star_outline],
+                selected: _tab,
+                onSelect: changeCategory,
+              )
+            : prism.NavigationDock(
+                destinations: _tabs,
+                selectedIndex: _tab,
+                onSelected: changeCategory,
+              ),
         body: SafeArea(
           bottom: false,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(18, 10, 18, 18),
+            padding: EdgeInsets.fromLTRB(ios ? 24 : 18, 10, 18, 18),
             child: Column(
               children: [
                 Row(
                   children: [
-                    DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: colors.primaryContainer,
-                        borderRadius: BorderRadius.circular(30),
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 15,
-                          vertical: 9,
-                        ),
-                        child: Text(
-                          _titles[_tab],
-                          style: TextStyle(
-                            color: colors.onPrimaryContainer,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                    ),
-                    const Spacer(),
+                    if (ios) Expanded(child: title) else title,
+                    if (ios) const SizedBox(width: 8) else const Spacer(),
                     DockIconButton(filled: true,
                       tooltip: '退出推荐',
                       onPressed: () => Navigator.pop(context),
@@ -322,7 +337,7 @@ class _DiscoverState extends ConsumerState<ScoutDiscoverPage>
                                 if (!_x.isAnimating) {
                                   _x.animateTo(
                                     0,
-                                    duration: const Duration(milliseconds: 150),
+                                    duration: reduce ? Duration.zero : const Duration(milliseconds: 150),
                                   );
                                 }
                               },
@@ -361,13 +376,13 @@ class _DiscoverState extends ConsumerState<ScoutDiscoverPage>
                                               0,
                                             ),
                                             child: Transform.rotate(
-                                              angle: _x.value * .105,
+                                              angle: reduce ? 0 : _x.value * .105,
                                               child: child,
                                             ),
                                           );
                                         }
                                         final depth =
-                                            i - _x.value.abs().clamp(0.0, 1.0);
+                                            i - (reduce ? 0.0 : _x.value.abs().clamp(0.0, 1.0));
                                         return Transform.translate(
                                           offset: Offset(0, depth * 8),
                                           child: Transform.scale(

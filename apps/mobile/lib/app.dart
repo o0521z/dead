@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'core/theme/ios_display.dart';
 import 'core/router/app_router.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/accent.dart';
@@ -68,8 +69,8 @@ class DockGlassTheme extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final brightness = Theme.of(context).brightness;
-    return prism.LiquidGlassScope(
-      enabled: true,
+    final themed = prism.LiquidGlassScope(
+      enabled: !isDockIos,
       quality: prism.LiquidGlassQuality.ultra,
       child: prism.Theme(
         data: prism.ThemeData(
@@ -79,8 +80,9 @@ class DockGlassTheme extends StatelessWidget {
             brightness: brightness,
           ),
         ),
-        child: prism.LiquidGlassHost(enabled: true, child: child),
+        child: prism.LiquidGlassHost(enabled: !isDockIos, child: child),
       ),
     );
+    return isDockIos ? IosDisplay(child: themed) : themed;
   }
 }

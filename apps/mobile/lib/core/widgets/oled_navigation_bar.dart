@@ -1,7 +1,11 @@
 import 'dart:math' as math;
+
+import 'package:dockdesk/core/theme/ios_display.dart' show isDockIos;
 import 'package:material_ui/material_ui.dart';
 import 'package:prism_ui/icons/icons.dart' as icons;
 import 'package:prism_ui/prism_ui.dart' as prism;
+
+import 'ios_dock.dart';
 
 const _bell = icons.Glyph([
   icons.GlyphPath('M4 17Q6 14 6 10A6 6 0 0 1 18 10Q18 14 20 17Z'),
@@ -67,6 +71,17 @@ class OledNavigationBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final host = destinations.length == 3;
+    if (isDockIos) {
+      return IosDock(
+        labels: [for (final destination in destinations) destination.label],
+        selected: selectedIndex,
+        icons: host
+            ? const [Icons.grid_view, Icons.notifications_outlined, Icons.settings_outlined]
+            : const [Icons.search, Icons.video_library_outlined, Icons.bolt, Icons.notifications_outlined],
+        badgeIndex: unread ? (host ? 1 : 3) : null,
+        onSelect: onDestinationSelected,
+      );
+    }
     return LayoutBuilder(
       builder: (context, box) {
         // Prism centers the 3-tab bell; the fourth cell sits at the trailing edge.

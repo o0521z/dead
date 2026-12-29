@@ -1,3 +1,4 @@
+import 'package:dockdesk/core/theme/ios_display.dart' show isDockIos;
 import 'package:dockdesk/core/widgets/dock_button.dart';
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:material_ui/material_ui.dart';
@@ -109,7 +110,9 @@ class _PushFormState extends ConsumerState<_PushForm> {
       if (!await systemPush.requestPermission()) {
         if (mounted) {
           _showPushError(
-              const NetworkException('通知权限未授权，请在系统或卓易通设置中允许 DockDesk 通知。'));
+              NetworkException(isDockIos
+                  ? '请在 iOS 设置的「通知」中允许 DockDesk 发送通知。'
+                  : '通知权限未授权，请在系统或卓易通设置中允许 DockDesk 通知。'));
         }
         return;
       }

@@ -1,3 +1,4 @@
+import 'package:dockdesk/core/theme/ios_display.dart' show isDockIos;
 import 'package:dockdesk/core/widgets/dock_button.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -12,6 +13,7 @@ class SeasonPickerBottomSheet extends StatefulWidget {
       showModalBottomSheet<List<int?>>(
           context: context,
           showDragHandle: true,
+          useSafeArea: isDockIos,
           isScrollControlled: true,
           builder: (context) => SeasonPickerBottomSheet(
               seasons: seasons, statusLabels: statusLabels));

@@ -1,3 +1,4 @@
+import 'package:dockdesk/core/theme/ios_display.dart' show isDockIos;
 import 'package:dockdesk/core/widgets/dock_button.dart';
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -52,7 +53,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                           .byId(app?.matchedModuleId) !=
                       null;
                   final page = _ModuleRoute(stack: stack);
-                  if (!native) {
+                  if (!native || isDockIos) {
                     return CupertinoPage<void>(key: state.pageKey, child: page);
                   }
                   final reduceMotion = MediaQuery.disableAnimationsOf(context);

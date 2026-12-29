@@ -1,3 +1,4 @@
+import 'package:dockdesk/core/theme/ios_display.dart' show isDockIos;
 import 'package:dockdesk/core/widgets/dock_button.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -29,6 +30,7 @@ class _DesktopShellPageState extends ConsumerState<DesktopShellPage> {
     final node = await showModalBottomSheet<ServerNode>(
       context: context,
       showDragHandle: true,
+      useSafeArea: isDockIos,
       builder: (context) => SafeArea(
         child: ListView(
           shrinkWrap: true,
@@ -111,7 +113,12 @@ class _DesktopShellPageState extends ConsumerState<DesktopShellPage> {
             ),
           ],
         ),
-        body: Column(
+        body: SafeArea(
+          top: false,
+          bottom: false,
+          left: isDockIos,
+          right: isDockIos,
+          child: Column(
           children: [
             if (busy) const LinearProgressIndicator(),
             Expanded(
@@ -125,7 +132,7 @@ class _DesktopShellPageState extends ConsumerState<DesktopShellPage> {
               ),
             ),
           ],
-        ),
+        )),
         bottomNavigationBar: Consumer(
           builder: (context, ref, _) {
             final unread = ref.watch(hasUnreadHostNoticesProvider);

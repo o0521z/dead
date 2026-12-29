@@ -1,3 +1,4 @@
+import 'package:dockdesk/core/theme/ios_display.dart' show isDockIos;
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -205,7 +206,9 @@ class _NtfyAppBridgeState extends ConsumerState<NtfyAppBridge>
   Future<void> _requestPermission() async {
     try {
       if (!await systemPush.requestPermission() && mounted) {
-        recordPushDiagnostic(ref, '系统未允许通知，请在系统或卓易通设置中开启。');
+        recordPushDiagnostic(ref, isDockIos
+            ? '请在 iOS 设置的「通知」中允许 DockDesk 发送通知。'
+            : '系统未允许通知，请在系统或卓易通设置中开启。');
       }
     } catch (error) {
       if (mounted) recordPushDiagnostic(ref, pushErrorDetails(error));

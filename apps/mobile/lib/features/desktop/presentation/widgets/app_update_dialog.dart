@@ -1,3 +1,4 @@
+import 'package:dockdesk/core/theme/ios_display.dart' show isDockIos;
 import 'package:dockdesk/core/widgets/dock_button.dart';
 import 'dart:io';
 
@@ -30,7 +31,7 @@ Future<void> showAppUpdate(
       }
     }
     if (!context.mounted) return;
-    final url = update.release.apk(supportsArm64: arm64);
+    final url = isDockIos ? null : update.release.apk(supportsArm64: arm64);
     final relay = ref.read(dockgeUpdateRelayProvider);
     final relayUrl = update.release.relayPaths[url];
     await showDialog<void>(
@@ -221,7 +222,10 @@ class _UpdateDialogState extends State<_UpdateDialog> {
                         Text(_formatReleaseNotes(widget.update.release.notes)),
                   ),
                 ),
-                if (widget.url == null) const Text('此版本没有适合设备的 APK。'),
+                if (isDockIos)
+                  const Text('仅供查看版本说明，iOS 不支持安装 Android 更新包。')
+                else if (widget.url == null)
+                  const Text('此版本没有适合设备的 APK。'),
                 if (widget.url != null) ...[
                   const SizedBox(height: 12),
                   Text(

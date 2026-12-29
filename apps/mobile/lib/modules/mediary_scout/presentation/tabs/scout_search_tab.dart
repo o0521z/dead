@@ -1,3 +1,4 @@
+import 'package:dockdesk/core/theme/ios_display.dart' show isDockIos;
 import 'package:dockdesk/core/widgets/dock_button.dart';
 import 'dart:async';
 
@@ -263,6 +264,7 @@ class _ScoutSearchTabState extends ConsumerState<ScoutSearchTab> {
       showModalBottomSheet<ScoutSearchItem>(
           context: context,
           showDragHandle: true,
+          useSafeArea: isDockIos,
           builder: (context) => SafeArea(
                 child: ListView.builder(
                   shrinkWrap: true,

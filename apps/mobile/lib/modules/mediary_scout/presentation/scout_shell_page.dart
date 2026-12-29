@@ -1,3 +1,4 @@
+import 'package:dockdesk/core/theme/ios_display.dart' show isDockIos;
 import 'package:dockdesk/core/widgets/dock_button.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -183,7 +184,12 @@ class _ScoutShellPageState extends ConsumerState<ScoutShellPage> {
             ),
           ],
         ),
-        body: Column(
+        body: SafeArea(
+          top: false,
+          bottom: false,
+          left: isDockIos,
+          right: isDockIos,
+          child: Column(
           children: [
             if (_startupError != null)
               Padding(
@@ -224,7 +230,7 @@ class _ScoutShellPageState extends ConsumerState<ScoutShellPage> {
               ),
             ),
           ],
-        ),
+        )),
         bottomNavigationBar: Consumer(
           builder: (context, ref, _) {
             final readAt = ref.watch(scoutReadProvider(instance)).valueOrNull;
