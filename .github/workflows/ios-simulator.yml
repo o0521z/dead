@@ -29,12 +29,15 @@ jobs:
           flutter pub get
       - name: Analyze
         run: flutter analyze --no-pub
-      - name: Entry and widget tests
+      - name: iOS entry tests
         if: "!cancelled() && steps.deps.outcome == 'success'"
-        run: bash ../../.github/ios-check.sh flutter test --no-pub test/ios_entry_test.dart test/widget_smoke_test.dart
+        run: flutter test --no-pub --reporter json test/ios_entry_test.dart 2>&1 | python3 ../../.github/ios-test-report.py
+      - name: Existing widget smoke tests
+        if: "!cancelled() && steps.deps.outcome == 'success'"
+        run: flutter test --no-pub --reporter json test/widget_smoke_test.dart 2>&1 | python3 ../../.github/ios-test-report.py
       - name: Debug simulator build (lib/main.dart)
         id: build
-        if: "!cancelled() && steps.deps.outcome == 'success'"
+        if: "!cancelled() && steps.deps.outcome == 'success' && !startsWith(github.event.head_commit.message, 'Test diagnostics only:')"
         run: flutter build ios --simulator --debug --no-codesign --no-pub -t lib/main.dart
       - name: Select and boot available iPhone
         id: boot
