@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:prism_ui/icons/icons.dart' as icons;
 import 'package:prism_ui/prism_ui.dart' as prism;
 
+import 'native_ios_tab_bar.dart';
+
 const _bell = icons.Glyph([
   icons.GlyphPath('M4 17Q6 14 6 10A6 6 0 0 1 18 10Q18 14 20 17Z'),
   icons.GlyphPath('M10 20Q12 22 14 20', role: icons.GlyphRole.line),
@@ -66,6 +68,16 @@ class OledNavigationBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (usesNativeIosTabBar) {
+      return NativeIosTabBar(
+        labels: [for (final destination in destinations) destination.label],
+        selectedIndex: selectedIndex,
+        onSelected: onDestinationSelected,
+        badgeIndex:
+            destinations.indexWhere((destination) => destination.label == '通知'),
+        unread: unread,
+      );
+    }
     final host = destinations.length == 3;
     return LayoutBuilder(
       builder: (context, box) {
