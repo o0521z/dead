@@ -93,11 +93,15 @@ async function fetchViaAccessChain(
   const tryOnce = async (list: TmdbAccess[]): Promise<{ ok: true; value: unknown } | { ok: false }> => {
     for (const access of list) {
       signal?.throwIfAborted();
-      const url = `${access.baseURL}/${path}?${new URLSearchParams(query).toString()}`;
+      const params = new URLSearchParams(query);
       const headers: Record<string, string> = { "Content-Type": "application/json;charset=utf-8" };
-      if (access.readToken !== undefined) {
+      // TMDb v3 keys are not v4 bearer tokens. Keep credentials local to this hop.
+      if (access.baseURL === TMDB_DIRECT_BASE_URL && access.readToken && /^[a-f0-9]{32}$/i.test(access.readToken)) {
+        params.set("api_key", access.readToken);
+      } else if (access.readToken !== undefined) {
         headers.Authorization = `Bearer ${access.readToken}`;
       }
+      const url = `${access.baseURL}/${path}?${params.toString()}`;
       // Per-hop timeout: the DIRECT api.themoviedb.org hop keeps the fail-fast
       // budget (a GFW-blackholed connection must not stall the chain — #68/#69);
       // any OTHER hop is a proxy we chose on purpose (CF Worker / self-hosted),
@@ -701,6 +705,8 @@ async function defaultFetchJson(url: string, init: TmdbFetchInit, fetchImpl: typ
   const response = await fetchImpl(url, {
     method: init.method,
     headers: init.headers,
+    ...(init.headers.Authorization || new URLSearchParams(url.split("?")[1]).has("api_key")
+      ? { redirect: "error" as const, cache: "no-store" as const } : {}),
     signal: init.signal ? AbortSignal.any([timeout, init.signal]) : timeout,
   });
   if (!response.ok) {

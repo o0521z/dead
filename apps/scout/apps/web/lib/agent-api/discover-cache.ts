@@ -53,11 +53,13 @@ async function rebuild(account: string, category: Category, seed?: Seed) {
   const updated = new Date();
   const { cycleDate, expiresAt } = discoverWindow(updated);
   // A failed optional ratings lookup must not erase a known score for the same IMDb title.
+  const previousByTmdb = new Map<number, string>();
   const oldScores = new Map<string, string>();
   if (category !== "anime" && await resolveOmdbKey(getAccountScopedSettings(account))) {
     for (const item of (await read(account, category))?.items ?? []) {
       if (typeof item.imdbId === "string" && typeof item.rottenTomatoes === "string") {
         oldScores.set(item.imdbId, item.rottenTomatoes);
+        if (item.tmdbId) previousByTmdb.set(item.tmdbId, item.imdbId);
       }
     }
   }
@@ -84,8 +86,10 @@ async function rebuild(account: string, category: Category, seed?: Seed) {
       const id = item.tmdbId ?? item.anilistId;
       if (id && !seen.has(id)) {
         seen.add(id);
-        const previous = typeof item.imdbId === "string" && oldScores.get(item.imdbId);
-        items.push(previous && !item.rottenTomatoes ? { ...item, rottenTomatoes: previous } : item);
+        // A detail timeout may remove the IMDb ID as well as its score.
+        const imdbId = item.imdbId ?? (item.tmdbId && previousByTmdb.get(item.tmdbId));
+        const previous = typeof imdbId === "string" && oldScores.get(imdbId);
+        items.push(previous && !item.rottenTomatoes ? { ...item, imdbId, rottenTomatoes: previous } : item);
       }
     }
   }
@@ -142,6 +146,13 @@ export async function discoverFeed(account: string, category: Category, page: nu
     const id = item.anilistId ? "anilist:" + item.anilistId : "tmdb:" + category + ":" + item.tmdbId;
     if (excluded.has(id)) return [];
     const copy: Record<string, unknown> = { ...item };
+    if (force && item.tmdbId && !item.rottenTomatoes) {
+      const old = snapshotData?.items.find(x => x.tmdbId === item.tmdbId);
+      if (old?.rottenTomatoes && old.imdbId && (!item.imdbId || item.imdbId === old.imdbId)) {
+        copy.imdbId = old.imdbId;
+        copy.rottenTomatoes = old.rottenTomatoes;
+      }
+    }
     delete copy.rank;
     return [copy];
   });

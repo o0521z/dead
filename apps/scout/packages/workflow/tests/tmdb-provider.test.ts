@@ -1155,3 +1155,17 @@ describe("per-access timeout + timeout retry (2026-07-02 压测发现:软路由�
     expect(calls).toBe(3);
   });
 });
+
+it("keeps a v3 key on the official hop and never forwards it to the fallback", async () => {
+  const { fetchTmdbList, TMDB_DIRECT_BASE_URL } = await import("../src/tmdb-provider.js");
+  const key = "a".repeat(32);
+  const calls: string[] = [];
+  await fetchTmdbList([{ baseURL: TMDB_DIRECT_BASE_URL, readToken: key }, { baseURL: "https://fallback.test" }],
+    "movie/278", { language: "zh-CN" }, { fetchJson: async (url, init) => {
+      calls.push(url);
+      expect(init.headers.Authorization).toBeUndefined();
+      if (calls.length === 1) throw new Error("offline");
+      return {};
+    } });
+  expect(calls).toEqual([TMDB_DIRECT_BASE_URL + "/movie/278?language=zh-CN&api_key=" + key, "https://fallback.test/movie/278?language=zh-CN"]);
+});
