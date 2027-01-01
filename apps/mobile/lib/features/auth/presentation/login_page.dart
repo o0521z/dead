@@ -234,6 +234,8 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                 constraints: const BoxConstraints(maxWidth: 520),
                 child: ListView(
                     controller: _scroll,
+                    keyboardDismissBehavior:
+                        ScrollViewKeyboardDismissBehavior.onDrag,
                     padding: const EdgeInsets.all(16),
                     children: [
                       const SizedBox(height: 18),
@@ -272,6 +274,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                                     children: [
                                       DropdownButtonFormField<String>(
                                           key: ValueKey(_scheme),
+                                          isExpanded: true,
                                           initialValue: _scheme,
                                           decoration: const InputDecoration(
                                               labelText: '协议'),
@@ -296,6 +299,8 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                                                 flex: 3,
                                                 child: TextFormField(
                                                     controller: _host,
+                                                    textInputAction:
+                                                        TextInputAction.next,
                                                     decoration:
                                                         const InputDecoration(
                                                             labelText:
@@ -330,6 +335,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                                       const SizedBox(height: 12),
                                       TextFormField(
                                           controller: _user,
+                                          textInputAction: TextInputAction.next,
                                           decoration: const InputDecoration(
                                               labelText: '账号'),
                                           autofillHints: const [
@@ -339,6 +345,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                                       const SizedBox(height: 12),
                                       TextFormField(
                                           controller: _password,
+                                          textInputAction: TextInputAction.done,
                                           obscureText: _hidden,
                                           validator: _validateCredentials,
                                           autofillHints: const [
@@ -468,6 +475,7 @@ class _TotpDialogState extends State<TotpDialog> {
   String _code = '';
   @override
   Widget build(BuildContext context) => AlertDialog(
+        scrollable: true,
         title: const Text('双重身份验证'),
         content: TextField(
             autofocus: true,

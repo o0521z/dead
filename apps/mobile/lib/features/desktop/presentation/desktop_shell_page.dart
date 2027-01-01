@@ -29,6 +29,7 @@ class _DesktopShellPageState extends ConsumerState<DesktopShellPage> {
     final node = await showModalBottomSheet<ServerNode>(
       context: context,
       showDragHandle: true,
+      useSafeArea: true,
       builder: (context) => SafeArea(
         child: ListView(
           shrinkWrap: true,
@@ -111,20 +112,24 @@ class _DesktopShellPageState extends ConsumerState<DesktopShellPage> {
             ),
           ],
         ),
-        body: Column(
-          children: [
-            if (busy) const LinearProgressIndicator(),
-            Expanded(
-              child: FadeIndexedStack(
-                index: tab,
-                children: [
-                  AppsDesktopTab(visible: tab == 0),
-                  NotificationsTab(key: ValueKey(node.id)),
-                  const HostSettingsTab(),
-                ],
+        body: SafeArea(
+          top: false,
+          bottom: false,
+          child: Column(
+            children: [
+              if (busy) const LinearProgressIndicator(),
+              Expanded(
+                child: FadeIndexedStack(
+                  index: tab,
+                  children: [
+                    AppsDesktopTab(visible: tab == 0),
+                    NotificationsTab(key: ValueKey(node.id)),
+                    const HostSettingsTab(),
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
         bottomNavigationBar: Consumer(
           builder: (context, ref, _) {

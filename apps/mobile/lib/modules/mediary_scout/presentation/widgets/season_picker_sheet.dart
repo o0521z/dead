@@ -12,6 +12,7 @@ class SeasonPickerBottomSheet extends StatefulWidget {
       showModalBottomSheet<List<int?>>(
           context: context,
           showDragHandle: true,
+          useSafeArea: true,
           isScrollControlled: true,
           builder: (context) => SeasonPickerBottomSheet(
               seasons: seasons, statusLabels: statusLabels));
