@@ -1,8 +1,8 @@
+import 'package:dockdesk/core/platform.dart';
 import 'package:dockdesk/core/widgets/dock_button.dart';
 import 'dart:io';
 
 import 'package:dio/dio.dart';
-import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -18,7 +18,7 @@ Future<void> showAppUpdate(
   final controller = ref.read(appUpdateControllerProvider.notifier);
   final client = ref.read(appUpdateClientProvider);
   await controller.present(update, automatic: automatic, show: () async {
-    final android = !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+    final android = isAndroidApp;
     var arm64 = false;
     if (android) {
       try {
@@ -30,7 +30,7 @@ Future<void> showAppUpdate(
       }
     }
     if (!context.mounted) return;
-    final url = update.release.apk(supportsArm64: arm64);
+    final url = isIosApp ? null : update.release.apk(supportsArm64: arm64);
     final relay = ref.read(dockgeUpdateRelayProvider);
     final relayUrl = update.release.relayPaths[url];
     await showDialog<void>(
@@ -179,6 +179,17 @@ class _UpdateDialogState extends State<_UpdateDialog> {
     if (mounted) setState(() => _message = '无法打开浏览器。');
   }
 
+  Future<void> _openReleasePage() async {
+    final url = Uri.parse(
+        'https://github.com/$dockDeskReleaseRepository/releases/latest');
+    try {
+      if (await launchUrl(url, mode: LaunchMode.externalApplication)) return;
+    } catch (_) {
+      // Keep the dialog if the system browser is unavailable.
+    }
+    if (mounted) setState(() => _message = '无法打开浏览器。');
+  }
+
   Future<void> _skip() async {
     setState(() => _busy = true);
     try {
@@ -221,7 +232,10 @@ class _UpdateDialogState extends State<_UpdateDialog> {
                         Text(_formatReleaseNotes(widget.update.release.notes)),
                   ),
                 ),
-                if (widget.url == null) const Text('此版本没有适合设备的 APK。'),
+                if (isIosApp)
+                  const Text('iOS 暂不支持应用内安装更新，可在 GitHub 发布页查看新版本。')
+                else if (widget.url == null)
+                  const Text('此版本没有适合设备的 APK。'),
                 if (widget.url != null) ...[
                   const SizedBox(height: 12),
                   Text(
@@ -256,7 +270,13 @@ class _UpdateDialogState extends State<_UpdateDialog> {
                   foregroundColor: Theme.of(context).colorScheme.onSurface),
               onPressed: () => Navigator.pop(context),
               child: const Text('稍后再说')),
-          if (widget.url != null)
+          if (isIosApp)
+            DockTextButton(
+                style: TextButton.styleFrom(
+                    foregroundColor: Theme.of(context).colorScheme.primary),
+                onPressed: _busy ? null : _openReleasePage,
+                child: const Text('查看发布页'))
+          else if (widget.url != null)
             DockTextButton(
                 style: TextButton.styleFrom(
                     foregroundColor: Theme.of(context).colorScheme.primary),

@@ -1,3 +1,4 @@
+import 'package:dockdesk/core/platform.dart';
 import 'package:dockdesk/core/widgets/dock_button.dart';
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:material_ui/material_ui.dart';
@@ -77,8 +78,7 @@ class _PushFormState extends ConsumerState<_PushForm> {
     try {
       if (background == true && !await systemPush.requestPermission()) {
         if (mounted) {
-          _showPushError(const NetworkException(
-              'POST_NOTIFICATIONS 未授权，请在系统或卓易通设置中允许 DockDesk 通知。'));
+          _showPushError(NetworkException(notificationPermissionHint));
         }
         return;
       }
@@ -108,8 +108,7 @@ class _PushFormState extends ConsumerState<_PushForm> {
     try {
       if (!await systemPush.requestPermission()) {
         if (mounted) {
-          _showPushError(
-              const NetworkException('通知权限未授权，请在系统或卓易通设置中允许 DockDesk 通知。'));
+          _showPushError(NetworkException(notificationPermissionHint));
         }
         return;
       }

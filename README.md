@@ -114,7 +114,7 @@ GIT_SHA="$(git rev-parse HEAD)" docker compose up -d --build
 
 仓库已配置**按目录路径隔离**的 GitHub Actions 工作流，修改单个模块不会触发其他模块的构建：
 
-- [`mobile-ci.yml`](.github/workflows/mobile-ci.yml) & [`release-apk.yml`](.github/workflows/release-apk.yml)：监听 `apps/mobile/**` 与 `v*` 发版标签（Flutter `3.50.1` + Java 21）
+- [`mobile-ci.yml`](.github/workflows/mobile-ci.yml)、[`mobile-ios.yml`](.github/workflows/mobile-ios.yml) & [`release-apk.yml`](.github/workflows/release-apk.yml)：监听 `apps/mobile/**` 与 `v*` 发版标签（Flutter `3.50.1` + Java 21；iOS 模拟器构建在 macOS）
 - [`dockge-ci.yml`](.github/workflows/dockge-ci.yml)：监听 `apps/dockge/**`（TypeScript 类型检查、测试与前端构建）
 - [`scout-ci.yml`](.github/workflows/scout-ci.yml)：监听 `apps/scout/**`（PostgreSQL 集成测试、Lint 与 Typecheck）
 

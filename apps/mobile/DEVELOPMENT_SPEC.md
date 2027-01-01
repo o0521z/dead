@@ -68,7 +68,7 @@
 
 ### 2.1 环境要求
 * **Flutter SDK**：`>= 3.24.0`（Dart `>= 3.5.0`）
-* **支持平台**：Android（minSdk 23+）、iOS（iOS 13.0+）
+* **支持平台**：Android（minSdk 23+）、iOS（iOS 15.0+）
 
 ### 2.2 推荐依赖清单 (`pubspec.yaml`)
 

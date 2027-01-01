@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:dockdesk/core/platform.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
@@ -152,8 +153,7 @@ class _NtfyAppBridgeState extends ConsumerState<NtfyAppBridge>
             (config != old || !running)) {
           background = false;
           if (!await systemPush.requestPermission()) {
-            throw const NetworkException(
-                'POST_NOTIFICATIONS 未授权，请在系统或卓易通设置中允许 DockDesk 通知。');
+            throw NetworkException(notificationPermissionHint);
           }
           if (!mounted) return;
           await startNtfyBackground(config, restart: running);
@@ -205,7 +205,7 @@ class _NtfyAppBridgeState extends ConsumerState<NtfyAppBridge>
   Future<void> _requestPermission() async {
     try {
       if (!await systemPush.requestPermission() && mounted) {
-        recordPushDiagnostic(ref, '系统未允许通知，请在系统或卓易通设置中开启。');
+        recordPushDiagnostic(ref, notificationPermissionHint);
       }
     } catch (error) {
       if (mounted) recordPushDiagnostic(ref, pushErrorDetails(error));

@@ -1,4 +1,5 @@
 import 'package:dockdesk/core/widgets/dock_button.dart';
+import 'package:dockdesk/core/widgets/native_ios_tab_bar.dart';
 import 'dart:async';
 
 import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoPageRoute;
@@ -241,16 +242,27 @@ class _DiscoverState extends ConsumerState<ScoutDiscoverPage>
     final colors = Theme.of(context).colorScheme;
     final feed = _feed;
     return Scaffold(
-        bottomNavigationBar: prism.NavigationDock(
-          destinations: _tabs,
-          selectedIndex: _tab,
-          onSelected: (i) {
-            if (i == _tab) return;
-            _x.value = 0;
-            setState(() => _tab = i);
-            unawaited(_load(i));
-          },
-        ),
+        bottomNavigationBar: usesNativeIosTabBar
+            ? NativeIosTabBar(
+                labels: [for (final tab in _tabs) tab.label],
+                selectedIndex: _tab,
+                onSelected: (i) {
+                  if (i == _tab) return;
+                  _x.value = 0;
+                  setState(() => _tab = i);
+                  unawaited(_load(i));
+                },
+              )
+            : prism.NavigationDock(
+                destinations: _tabs,
+                selectedIndex: _tab,
+                onSelected: (i) {
+                  if (i == _tab) return;
+                  _x.value = 0;
+                  setState(() => _tab = i);
+                  unawaited(_load(i));
+                },
+              ),
         body: SafeArea(
           bottom: false,
           child: Padding(

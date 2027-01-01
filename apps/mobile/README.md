@@ -7,12 +7,12 @@
   <img src="https://img.shields.io/badge/Platform-Android%20%7C%20iOS-34D399" alt="Android | iOS">
 </p>
 
-**DockDesk** 是一款面向私有 NAS / Linux 服务器的原生移动端管理桌面（Flutter，Android 包名 `com.qfgood.dockdesk`）。连接局域网或公网的 Dockge 节点后，即可在手机上实时查看宿主机状态、使用已适配的自托管应用原生面板，并通过统一通知中心接收系统与模块推送。
+**DockDesk** 是一款面向私有 NAS / Linux 服务器的原生移动端管理桌面（Flutter，Android 包名 `com.qfgood.dockdesk`，iOS Bundle ID `com.dockdesk.dockdesk`）。连接局域网或公网的 Dockge 节点后，即可在手机上实时查看宿主机状态、使用已适配的自托管应用原生面板，并通过统一通知中心接收系统与模块推送。
 
 ## 核心特性
 
 - **液态玻璃交互与 120Hz 高刷体验**
-  - 集成 [`prism_ui`](https://github.com/chen08209/prism_ui) 原版液态玻璃浮动底栏（光学折射透镜 + 弹簧拖拽手感），全面适配浅色与纯黑 OLED 深色双主题，内置 5 套主题强调色预设；
+  - iOS 底部导航使用系统 `UITabBar` 液态玻璃；其他平台集成 [`prism_ui`](https://github.com/chen08209/prism_ui) 原版液态玻璃浮动底栏（光学折射透镜 + 弹簧拖拽手感）。全面适配浅色与纯黑 OLED 深色双主题，内置 5 套主题强调色预设；
   - 开启 Android 120Hz 高刷锁定与触摸输入重采样，配合 Poster 内存缓存与组件重绘隔离，列表滚动与切页丝滑跟手。
 - **主机监控与多节点管理**
   - 支持局域网免密快速登录、账号密码登录与 TOTP 双重验证，可随时在多个 Dockge 节点之间切换；
@@ -40,13 +40,16 @@
 
 ## 本地开发与验证
 
-环境要求：Flutter `3.50.1`、Dart `>=3.10.0`（Android 最低 API 24，iOS 最低 13.0）。
+环境要求：Flutter `3.50.1`、Dart `>=3.10.0`（Android 最低 API 24，iOS 最低 15.0）。iOS 使用 UIScene 生命周期，需在 macOS 上用 Xcode 构建。
 
 ```sh
 flutter pub get
 flutter analyze
 flutter test
 flutter run
+# iOS 模拟器。调试包需要签名，未签名包无法读取钥匙串。
+flutter run -d iPhone
+flutter build ios --simulator --debug
 ```
 
 在登录页点击 **进入 Mock 演示模式**，无需连接真实 NAS 即可完整体验主机图表、巡影面板与通知中心。更多架构与接口细节见 [DEVELOPMENT_SPEC.md](DEVELOPMENT_SPEC.md)。

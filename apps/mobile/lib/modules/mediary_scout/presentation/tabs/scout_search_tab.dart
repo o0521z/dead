@@ -263,6 +263,7 @@ class _ScoutSearchTabState extends ConsumerState<ScoutSearchTab> {
       showModalBottomSheet<ScoutSearchItem>(
           context: context,
           showDragHandle: true,
+          useSafeArea: true,
           builder: (context) => SafeArea(
                 child: ListView.builder(
                   shrinkWrap: true,

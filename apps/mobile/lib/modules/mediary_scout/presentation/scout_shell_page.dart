@@ -183,7 +183,10 @@ class _ScoutShellPageState extends ConsumerState<ScoutShellPage> {
             ),
           ],
         ),
-        body: Column(
+        body: SafeArea(
+          top: false,
+          bottom: false,
+          child: Column(
           children: [
             if (_startupError != null)
               Padding(
@@ -224,7 +227,7 @@ class _ScoutShellPageState extends ConsumerState<ScoutShellPage> {
               ),
             ),
           ],
-        ),
+        )),
         bottomNavigationBar: Consumer(
           builder: (context, ref, _) {
             final readAt = ref.watch(scoutReadProvider(instance)).valueOrNull;

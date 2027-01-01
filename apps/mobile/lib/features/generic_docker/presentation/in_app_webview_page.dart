@@ -129,7 +129,9 @@ class _InAppWebViewPageState extends State<InAppWebViewPage> {
                   onPressed: _external,
                   icon: const Icon(Icons.open_in_new)),
             ]),
-        body: Column(children: [
+        body: SafeArea(
+          top: false,
+          child: Column(children: [
           if (_loading) const LinearProgressIndicator(),
           Expanded(
               child: _error != null
@@ -165,6 +167,6 @@ class _InAppWebViewPageState extends State<InAppWebViewPage> {
                               child: DockTextButton(
                                   onPressed: _external,
                                   child: const Text('在浏览器中打开')))),
-        ]),
+        ])),
       );
 }
